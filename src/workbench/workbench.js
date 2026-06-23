@@ -5,6 +5,7 @@
   var mount = document.getElementById("viewerMount");
   var statusText = document.getElementById("statusText");
   var searchInput = document.getElementById("searchInput");
+  var editButton = document.getElementById("editButton");
   var toggleCollapseButton = document.getElementById("toggleCollapseButton");
   var rawButton = document.getElementById("rawButton");
   var copyButton = document.getElementById("copyButton");
@@ -17,7 +18,8 @@
     formattedJson: "",
     isRawMode: false,
     isDark: true,
-    isCollapsed: false
+    isCollapsed: false,
+    isEditing: true
   };
 
   document.getElementById("formatButton").addEventListener("click", formatInput);
@@ -39,6 +41,10 @@
     renderEmptyState();
     setStatus("等待输入");
     input.focus();
+  });
+
+  editButton.addEventListener("click", function () {
+    showEditor();
   });
 
   toggleCollapseButton.addEventListener("click", function () {
@@ -82,7 +88,7 @@
     window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(function () {
       if (input.value.trim()) {
-        renderFromInput({ silentError: true });
+        renderFromInput();
       } else {
         renderEmptyState();
         setStatus("等待输入");
@@ -93,7 +99,7 @@
   renderEmptyState();
   input.focus();
 
-  function renderFromInput(options) {
+  function renderFromInput() {
     var rawText = input.value.trim();
     if (!rawText) {
       renderEmptyState();
@@ -106,9 +112,7 @@
       renderJsonDocument(rawText, data);
       setStatus("已渲染 " + formatBytes(rawText.length), "ok");
     } catch (error) {
-      if (!options || !options.silentError) {
-        renderError(error, rawText);
-      }
+      showEditor();
       setStatus(error.message || "不是合法 JSON", "error");
     }
   }
@@ -118,7 +122,7 @@
       input.value = JSON.stringify(JSON.parse(input.value.trim()), null, 2);
       renderFromInput();
     } catch (error) {
-      renderError(error, input.value);
+      showEditor();
       setStatus(error.message || "不是合法 JSON", "error");
     }
   }
@@ -128,7 +132,7 @@
       input.value = JSON.stringify(JSON.parse(input.value.trim()));
       renderFromInput();
     } catch (error) {
-      renderError(error, input.value);
+      showEditor();
       setStatus(error.message || "不是合法 JSON", "error");
     }
   }
@@ -139,67 +143,34 @@
       renderFromInput();
       setStatus("已解析转义内容", "ok");
     } catch (error) {
-      renderError(error, input.value);
+      showEditor();
       setStatus(error.message || "解析失败", "error");
     }
   }
 
   function renderEmptyState() {
     mount.textContent = "";
+    mount.hidden = true;
     currentRoot = null;
     currentState.rawJson = "";
     currentState.data = null;
     currentState.formattedJson = "";
+    currentState.isRawMode = false;
     currentState.isCollapsed = false;
-
-    var root = createElement("section", { className: "workbench-empty" });
-    var panel = createElement("div", { className: "workbench-empty-panel" });
-    panel.append(
-      createElement("p", { className: "empty-kicker", text: "JSON Helper" }),
-      createElement("h2", { text: "等待 JSON" }),
-      createElement("p", {
-        text: "粘贴内容后自动渲染。"
-      })
-    );
-
-    root.appendChild(panel);
-    mount.appendChild(root);
-    syncWorkbenchControls();
-  }
-
-  function renderError(error, rawText) {
-    mount.textContent = "";
-    currentRoot = null;
-    currentState.rawJson = "";
-    currentState.data = null;
-    currentState.formattedJson = "";
-    currentState.isCollapsed = false;
-
-    var root = createElement("main", { className: "jh-root is-dark jh-gate" });
-    var panel = createElement("section", { className: "jh-gate-panel" });
-    panel.append(
-      createElement("p", { className: "jh-kicker", text: "JSON Helper" }),
-      createElement("h1", { text: "解析失败" }),
-      createElement("p", {
-        className: "jh-gate-copy",
-        text: error && error.message ? error.message : "当前内容不是合法 JSON。"
-      }),
-      createElement("pre", {
-        className: "jh-error-raw",
-        text: String(rawText || "").slice(0, 2000)
-      })
-    );
-    root.appendChild(panel);
-    mount.appendChild(root);
+    currentState.isEditing = true;
+    input.hidden = false;
     syncWorkbenchControls();
   }
 
   function renderJsonDocument(rawJson, data) {
     mount.textContent = "";
+    mount.hidden = false;
+    input.hidden = true;
 
     currentState.rawJson = rawJson;
     currentState.data = data;
     currentState.formattedJson = JSON.stringify(data, null, 2);
+    currentState.isEditing = false;
 
     var root = createElement("main", {
       className: "workbench-result jh-root " + (currentState.isDark ? "is-dark" : "is-light")
@@ -443,6 +414,14 @@
     return JSON.parse(wrapped);
   }
 
+  function showEditor() {
+    currentState.isEditing = true;
+    input.hidden = false;
+    mount.hidden = true;
+    syncWorkbenchControls();
+    input.focus();
+  }
+
   function syncViewMode() {
     if (!currentRoot) {
       return;
@@ -458,17 +437,19 @@
 
   function syncWorkbenchControls() {
     var hasRenderedJson = Boolean(currentRoot && currentState.formattedJson);
+    var hasVisibleResult = hasRenderedJson && !currentState.isEditing;
 
-    searchInput.disabled = !hasRenderedJson;
-    toggleCollapseButton.disabled = !hasRenderedJson;
-    rawButton.disabled = !hasRenderedJson;
-    copyButton.disabled = !hasRenderedJson;
-    themeButton.disabled = !hasRenderedJson;
+    searchInput.disabled = !hasVisibleResult;
+    editButton.disabled = !hasVisibleResult;
+    toggleCollapseButton.disabled = !hasVisibleResult;
+    rawButton.disabled = !hasVisibleResult;
+    copyButton.disabled = !hasVisibleResult;
+    themeButton.disabled = !hasVisibleResult;
 
     toggleCollapseButton.textContent = currentState.isCollapsed ? "展开" : "折叠";
     toggleCollapseButton.title = currentState.isCollapsed ? "展开全部节点" : "折叠全部节点";
-    rawButton.classList.toggle("is-active", hasRenderedJson && currentState.isRawMode);
-    themeButton.classList.toggle("is-active", hasRenderedJson && !currentState.isDark);
+    rawButton.classList.toggle("is-active", hasVisibleResult && currentState.isRawMode);
+    themeButton.classList.toggle("is-active", hasVisibleResult && !currentState.isDark);
   }
 
   function setCollapsed(root, shouldCollapse) {
