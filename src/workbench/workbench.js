@@ -90,14 +90,25 @@
 
   input.addEventListener("input", function () {
     window.clearTimeout(debounceTimer);
+    if (!input.value.trim()) {
+      debounceTimer = window.setTimeout(function () {
+        renderEmptyState();
+        setStatus("等待输入");
+      }, 120);
+      return;
+    }
+
+    showEditor();
+    setStatus("编辑中");
+  });
+
+  input.addEventListener("paste", function () {
+    window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(function () {
       if (input.value.trim()) {
         renderFromInput();
-      } else {
-        renderEmptyState();
-        setStatus("等待输入");
       }
-    }, 360);
+    }, 120);
   });
 
   document.addEventListener("keydown", function (event) {
