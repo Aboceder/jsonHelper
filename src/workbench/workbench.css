@@ -165,6 +165,16 @@ textarea {
   color: var(--wb-accent);
 }
 
+.workbench-actions button.is-primary {
+  border-color: color-mix(in srgb, var(--wb-accent) 68%, var(--wb-line));
+  background: color-mix(in srgb, var(--wb-accent) 18%, var(--wb-panel-strong));
+}
+
+.workbench-actions button[aria-pressed="true"] {
+  border-color: var(--wb-ok);
+  color: var(--wb-ok);
+}
+
 .workbench-actions button:disabled {
   cursor: default;
   opacity: 0.45;

@@ -5,10 +5,12 @@
   var mount = document.getElementById("viewerMount");
   var statusText = document.getElementById("statusText");
   var searchInput = document.getElementById("searchInput");
-  var editButton = document.getElementById("editButton");
+  var escapeButton = document.getElementById("escapeButton");
+  var modeButton = document.getElementById("modeButton");
   var toggleCollapseButton = document.getElementById("toggleCollapseButton");
   var rawButton = document.getElementById("rawButton");
   var copyButton = document.getElementById("copyButton");
+  var ESCAPE_SETTING_KEY = "jsonHelperWorkbenchResolveEscapes";
   var debounceTimer = 0;
   var currentRoot = null;
   var currentState = {
@@ -17,12 +19,31 @@
     formattedJson: "",
     isRawMode: false,
     isCollapsed: false,
-    isEditing: true
+    isEditing: true,
+    shouldResolveEscapes: readStoredBoolean(ESCAPE_SETTING_KEY)
   };
 
-  document.getElementById("formatButton").addEventListener("click", formatInput);
-  document.getElementById("minifyButton").addEventListener("click", minifyInput);
-  document.getElementById("escapeButton").addEventListener("click", resolveEscapedInput);
+  escapeButton.addEventListener("click", function () {
+    currentState.shouldResolveEscapes = !currentState.shouldResolveEscapes;
+    writeStoredBoolean(ESCAPE_SETTING_KEY, currentState.shouldResolveEscapes);
+    syncWorkbenchControls();
+
+    if (input.value.trim()) {
+      renderFromInput();
+    } else {
+      setStatus(currentState.shouldResolveEscapes ? "转义解析已开启" : "转义解析已关闭", "ok");
+    }
+  });
+
+  modeButton.addEventListener("click", function () {
+    if (currentState.isEditing) {
+      renderFromInput();
+      return;
+    }
+
+    showEditor();
+  });
+
   copyButton.addEventListener("click", function () {
     copyText(currentState.formattedJson).then(function (copied) {
       if (copied) {
@@ -39,10 +60,6 @@
     renderEmptyState();
     setStatus("等待输入");
     input.focus();
-  });
-
-  editButton.addEventListener("click", function () {
-    showEditor();
   });
 
   toggleCollapseButton.addEventListener("click", function () {
@@ -83,6 +100,13 @@
     }, 360);
   });
 
+  document.addEventListener("keydown", function (event) {
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+      renderFromInput();
+    }
+  });
+
   renderEmptyState();
   input.focus();
 
@@ -95,7 +119,8 @@
     }
 
     try {
-      var data = JSON.parse(rawText);
+      var renderText = prepareInputForRender(rawText);
+      var data = JSON.parse(renderText);
       renderJsonDocument(rawText, data);
       setStatus("已渲染 " + formatBytes(rawText.length), "ok");
     } catch (error) {
@@ -104,35 +129,8 @@
     }
   }
 
-  function formatInput() {
-    try {
-      input.value = JSON.stringify(JSON.parse(input.value.trim()), null, 2);
-      renderFromInput();
-    } catch (error) {
-      showEditor();
-      setStatus(error.message || "不是合法 JSON", "error");
-    }
-  }
-
-  function minifyInput() {
-    try {
-      input.value = JSON.stringify(JSON.parse(input.value.trim()));
-      renderFromInput();
-    } catch (error) {
-      showEditor();
-      setStatus(error.message || "不是合法 JSON", "error");
-    }
-  }
-
-  function resolveEscapedInput() {
-    try {
-      input.value = parseEscapedInput(input.value);
-      renderFromInput();
-      setStatus("已解析转义内容", "ok");
-    } catch (error) {
-      showEditor();
-      setStatus(error.message || "解析失败", "error");
-    }
+  function prepareInputForRender(rawText) {
+    return currentState.shouldResolveEscapes ? parseEscapedInput(rawText) : rawText;
   }
 
   function renderEmptyState() {
@@ -427,11 +425,16 @@
     var hasVisibleResult = hasRenderedJson && !currentState.isEditing;
 
     searchInput.disabled = !hasVisibleResult;
-    editButton.disabled = !hasVisibleResult;
     toggleCollapseButton.disabled = !hasVisibleResult;
     rawButton.disabled = !hasVisibleResult;
     copyButton.disabled = !hasVisibleResult;
 
+    escapeButton.classList.toggle("is-active", currentState.shouldResolveEscapes);
+    escapeButton.setAttribute("aria-pressed", String(currentState.shouldResolveEscapes));
+    modeButton.textContent = currentState.isEditing ? "渲染" : "编辑";
+    modeButton.title = currentState.isEditing
+      ? "渲染当前输入，快捷键 Command+Enter"
+      : "返回编辑 JSON";
     toggleCollapseButton.textContent = currentState.isCollapsed ? "展开" : "折叠";
     toggleCollapseButton.title = currentState.isCollapsed ? "展开全部节点" : "折叠全部节点";
     rawButton.classList.toggle("is-active", hasVisibleResult && currentState.isRawMode);
@@ -484,6 +487,22 @@
     return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(childKey)
       ? parentPath + "." + childKey
       : parentPath + "[" + JSON.stringify(childKey) + "]";
+  }
+
+  function readStoredBoolean(key) {
+    try {
+      return window.localStorage.getItem(key) === "true";
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function writeStoredBoolean(key, value) {
+    try {
+      window.localStorage.setItem(key, String(value));
+    } catch (error) {
+      // 存储不可用时仍保持当前页面内的开关状态。
+    }
   }
 
   function formatBytes(bytes) {
