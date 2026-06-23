@@ -9,7 +9,6 @@
   var toggleCollapseButton = document.getElementById("toggleCollapseButton");
   var rawButton = document.getElementById("rawButton");
   var copyButton = document.getElementById("copyButton");
-  var themeButton = document.getElementById("themeButton");
   var debounceTimer = 0;
   var currentRoot = null;
   var currentState = {
@@ -17,7 +16,6 @@
     data: null,
     formattedJson: "",
     isRawMode: false,
-    isDark: true,
     isCollapsed: false,
     isEditing: true
   };
@@ -64,17 +62,6 @@
 
     currentState.isRawMode = !currentState.isRawMode;
     syncViewMode();
-    syncWorkbenchControls();
-  });
-
-  themeButton.addEventListener("click", function () {
-    if (!currentRoot) {
-      return;
-    }
-
-    currentState.isDark = !currentState.isDark;
-    currentRoot.classList.toggle("is-dark", currentState.isDark);
-    currentRoot.classList.toggle("is-light", !currentState.isDark);
     syncWorkbenchControls();
   });
 
@@ -173,7 +160,7 @@
     currentState.isEditing = false;
 
     var root = createElement("main", {
-      className: "workbench-result jh-root " + (currentState.isDark ? "is-dark" : "is-light")
+      className: "workbench-result jh-root is-dark"
     });
     var viewerShell = createElement("section", { className: "workbench-result-body" });
     var treeView = createElement("div", {
@@ -444,12 +431,10 @@
     toggleCollapseButton.disabled = !hasVisibleResult;
     rawButton.disabled = !hasVisibleResult;
     copyButton.disabled = !hasVisibleResult;
-    themeButton.disabled = !hasVisibleResult;
 
     toggleCollapseButton.textContent = currentState.isCollapsed ? "展开" : "折叠";
     toggleCollapseButton.title = currentState.isCollapsed ? "展开全部节点" : "折叠全部节点";
     rawButton.classList.toggle("is-active", hasVisibleResult && currentState.isRawMode);
-    themeButton.classList.toggle("is-active", hasVisibleResult && !currentState.isDark);
   }
 
   function setCollapsed(root, shouldCollapse) {
