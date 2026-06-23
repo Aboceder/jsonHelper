@@ -31,6 +31,7 @@
             <button id="escapeButton" type="button">转义</button>
             <button id="formatButton" type="button">格式化</button>
             <button id="minifyButton" type="button">压缩</button>
+            <button id="editButton" type="button" disabled>编辑</button>
             <button id="toggleCollapseButton" type="button" disabled>折叠</button>
             <button id="rawButton" type="button" disabled>Raw</button>
             <button id="copyButton" type="button" disabled>复制</button>
@@ -43,16 +44,13 @@
       </header>
 
       <section class="workbench-page" aria-label="JSON 工作台">
-        <section class="workbench-input" aria-label="原始 JSON 输入">
+        <section class="workbench-surface" aria-label="JSON 输入和渲染">
           <textarea
             id="jsonInput"
             wrap="soft"
             spellcheck="false"
             placeholder='粘贴 JSON、JSON 字符串，或包含 \u4e2d\u6587 的转义文本'
           ></textarea>
-        </section>
-
-        <section class="workbench-output" aria-label="JSON 渲染结果">
           <div id="viewerMount" class="viewer-mount"></div>
         </section>
       </section>
