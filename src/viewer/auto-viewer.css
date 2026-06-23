@@ -1,0 +1,58 @@
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    #111315;
+  background-size: 28px 28px;
+  color: #ece7db;
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
+  letter-spacing: 0;
+}
+
+.auto-viewer-loading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+}
+
+.auto-viewer-panel {
+  width: min(640px, 100%);
+  border: 1px solid #2f3838;
+  border-radius: 8px;
+  background: #191d20;
+  padding: 24px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+}
+
+.auto-viewer-panel p,
+.auto-viewer-panel h1 {
+  margin: 0;
+}
+
+.auto-viewer-panel p {
+  margin-bottom: 8px;
+  color: #e6c35c;
+  font-weight: 800;
+}
+
+.auto-viewer-panel h1 {
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.auto-viewer-url {
+  margin-top: 12px;
+  color: #8d9a9b;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.auto-viewer-error {
+  color: #ff766f;
+}
