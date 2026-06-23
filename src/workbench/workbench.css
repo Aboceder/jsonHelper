@@ -190,8 +190,10 @@ textarea {
   padding: 18px;
   line-height: 1.65;
   tab-size: 2;
-  overflow: auto;
-  white-space: pre;
+  overflow-y: auto;
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 #jsonInput::placeholder {
@@ -320,7 +322,8 @@ textarea {
 .workbench-result-body {
   min-height: 0;
   padding: 12px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
 }
 
@@ -332,7 +335,7 @@ textarea {
 
 .workbench-tree-view,
 .workbench-raw-view {
-  min-width: max-content;
+  min-width: 0;
   min-height: 100%;
 }
 
@@ -341,19 +344,19 @@ textarea {
 }
 
 .workbench-raw-view {
-  width: max-content;
+  width: 100%;
   min-width: 100%;
 }
 
 .viewer-mount .jh-row {
   padding-right: 18px;
   padding-left: 14px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .viewer-mount .jh-token-string {
-  white-space: pre;
-  overflow-wrap: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .viewer-mount .jh-inline-action {
