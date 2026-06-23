@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "JSON Helper",
+  "version": "0.1.0",
+  "description": "自动格式化 JSON 响应，支持高亮、折叠、复制和转义字符解析。",
+  "permissions": ["scripting", "webNavigation"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "打开 JSON Helper"
+  },
+  "background": {
+    "service_worker": "src/background/open-workbench.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content/json-viewer.js"],
+      "css": ["src/styles/json-viewer.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
