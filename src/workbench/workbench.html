@@ -17,34 +17,42 @@
             <h1>JSON 工作台</h1>
           </div>
         </div>
+
+        <div class="workbench-controls" aria-label="工作台操作">
+          <input
+            id="searchInput"
+            class="workbench-search"
+            type="search"
+            placeholder="搜索 key / value / path"
+            aria-label="搜索 JSON 内容"
+            disabled
+          >
+          <nav class="workbench-actions" aria-label="JSON 操作">
+            <button id="escapeButton" type="button">转义</button>
+            <button id="formatButton" type="button">格式化</button>
+            <button id="minifyButton" type="button">压缩</button>
+            <button id="toggleCollapseButton" type="button" disabled>折叠</button>
+            <button id="rawButton" type="button" disabled>Raw</button>
+            <button id="copyButton" type="button" disabled>复制</button>
+            <button id="clearButton" type="button">清空</button>
+            <button id="themeButton" type="button" disabled>主题</button>
+          </nav>
+        </div>
+
         <div class="workbench-status" id="statusText" role="status">等待输入</div>
       </header>
 
-      <section class="workbench-layout" aria-label="JSON 双栏工作台">
-        <section class="input-pane" aria-label="原始 JSON 输入">
-          <div class="pane-toolbar">
-            <strong>原始输入</strong>
-            <div class="pane-actions">
-              <button id="sampleButton" type="button">示例</button>
-              <button id="clearButton" type="button">清空</button>
-            </div>
-          </div>
+      <section class="workbench-page" aria-label="JSON 工作台">
+        <section class="workbench-input" aria-label="原始 JSON 输入">
           <textarea
             id="jsonInput"
-            wrap="off"
+            wrap="soft"
             spellcheck="false"
             placeholder='粘贴 JSON、JSON 字符串，或包含 \u4e2d\u6587 的转义文本'
           ></textarea>
-          <div class="input-actions" aria-label="输入操作">
-            <button id="renderButton" type="button">渲染</button>
-            <button id="formatButton" type="button">格式化左侧</button>
-            <button id="minifyButton" type="button">压缩左侧</button>
-            <button id="escapeButton" type="button">解析转义</button>
-            <button id="copyInputButton" type="button">复制左侧</button>
-          </div>
         </section>
 
-        <section class="output-pane" aria-label="JSON 渲染结果">
+        <section class="workbench-output" aria-label="JSON 渲染结果">
           <div id="viewerMount" class="viewer-mount"></div>
         </section>
       </section>
