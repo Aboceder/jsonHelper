@@ -58,12 +58,99 @@
 
     if (isJsonResponse) {
       text = readSinglePlainTextContainer() || document.body.innerText || document.body.textContent || "";
-    } else {
-      text = readSinglePlainTextContainer();
+      return extractJsonFromText(text);
     }
 
+    text = readSinglePlainTextContainer();
+    if (text) {
+      text = String(text || "").trim();
+      return looksLikeJson(text) ? text : "";
+    }
+
+    text = readSparsePlainJsonDocument();
+    return extractJsonFromText(text);
+  }
+
+  function readSparsePlainJsonDocument() {
+    var children = Array.prototype.filter.call(document.body.children, function (child) {
+      return !child.hidden && child.tagName !== "SCRIPT" && child.tagName !== "STYLE";
+    });
+
+    if (children.length > 3) {
+      return "";
+    }
+
+    var text = String(document.body.innerText || document.body.textContent || "").trim();
+    var firstObject = text.indexOf("{");
+    var firstArray = text.indexOf("[");
+    var firstJsonIndex = firstObject === -1 ? firstArray : firstArray === -1 ? firstObject : Math.min(firstObject, firstArray);
+
+    if (firstJsonIndex === -1 || firstJsonIndex > 80) {
+      return "";
+    }
+
+    return text;
+  }
+
+  function extractJsonFromText(text) {
     text = String(text || "").trim();
-    return looksLikeJson(text) ? text : "";
+    if (looksLikeJson(text)) {
+      return text;
+    }
+
+    for (var index = 0; index < text.length; index += 1) {
+      if (text[index] === "{" || text[index] === "[") {
+        var candidate = readBalancedJson(text, index);
+        if (candidate) {
+          return candidate;
+        }
+      }
+    }
+
+    return "";
+  }
+
+  function readBalancedJson(text, startIndex) {
+    var opener = text[startIndex];
+    var stack = [opener];
+    var inString = false;
+    var escaped = false;
+    var pairs = {
+      "{": "}",
+      "[": "]"
+    };
+
+    for (var index = startIndex + 1; index < text.length; index += 1) {
+      var char = text[index];
+
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (char === "\\") {
+          escaped = true;
+        } else if (char === "\"") {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (char === "\"") {
+        inString = true;
+      } else if (char === "{" || char === "[") {
+        stack.push(char);
+      } else if (char === "}" || char === "]") {
+        var expectedCloser = pairs[stack.pop()];
+        if (char !== expectedCloser) {
+          return "";
+        }
+
+        if (stack.length === 0) {
+          return text.slice(startIndex, index + 1).trim();
+        }
+      }
+    }
+
+    return "";
   }
 
   function readSinglePlainTextContainer() {
