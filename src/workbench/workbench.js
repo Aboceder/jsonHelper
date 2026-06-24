@@ -336,31 +336,87 @@
       throw new Error("请输入要解析的内容");
     }
 
-    var parsed = tryParseJson(source);
-    if (parsed.ok && typeof parsed.value === "string") {
-      return stringifyResolvedString(parsed.value);
-    }
-
+    var parsed = parseEncodedJsonValue(source);
     if (parsed.ok) {
       return JSON.stringify(deepResolveEscapedStrings(parsed.value), null, 2);
     }
 
-    return stringifyResolvedString(source);
+    var decoded = tryDecodeEscapedString(source);
+    if (decoded.ok) {
+      return decoded.value;
+    }
+
+    return source;
   }
 
-  function stringifyResolvedString(value) {
-    var direct = tryParseJson(value.trim());
-    if (direct.ok) {
-      return JSON.stringify(direct.value, null, 2);
+  function parseEncodedJsonValue(text) {
+    var candidates = [text.trim()];
+    var unquoted = unwrapQuotedText(text);
+    if (unquoted !== text) {
+      candidates.push(unquoted);
+      candidates.push(decodeLooseQuotedJsonText(unquoted));
     }
 
-    var decoded = decodeEscapedString(value);
-    var decodedJson = tryParseJson(decoded.trim());
-    if (decodedJson.ok) {
-      return JSON.stringify(decodedJson.value, null, 2);
+    [text, unquoted].forEach(function (candidate) {
+      var decoded = tryDecodeEscapedString(candidate);
+      if (decoded.ok) {
+        candidates.push(decoded.value.trim());
+      }
+    });
+
+    for (var index = 0; index < candidates.length; index += 1) {
+      var parsed = parseJsonCascade(candidates[index]);
+      if (parsed.ok) {
+        return parsed;
+      }
     }
 
-    return decoded;
+    return { ok: false, value: null };
+  }
+
+  function parseJsonCascade(text) {
+    var current = String(text || "").trim();
+
+    for (var depth = 0; depth < 5; depth += 1) {
+      var parsed = tryParseJson(current);
+      if (!parsed.ok) {
+        return { ok: false, value: null };
+      }
+
+      if (typeof parsed.value !== "string" || !shouldParseStringAgain(parsed.value)) {
+        return parsed;
+      }
+
+      current = parsed.value.trim();
+    }
+
+    return { ok: false, value: null };
+  }
+
+  function shouldParseStringAgain(value) {
+    var text = value.trim();
+    return Boolean(text) && (
+      isJsonStart(text[0]) ||
+      text.indexOf("\\\"") !== -1 ||
+      text.indexOf("\\{") !== -1 ||
+      text.indexOf("\\[") !== -1
+    );
+  }
+
+  function unwrapQuotedText(text) {
+    var source = String(text || "").trim();
+    if (source.length >= 2 && source[0] === "\"" && source[source.length - 1] === "\"") {
+      return source.slice(1, -1);
+    }
+
+    return source;
+  }
+
+  function decodeLooseQuotedJsonText(text) {
+    return String(text || "")
+      .replace(/\\\\"/g, "\u0000")
+      .replace(/\\"/g, "\"")
+      .replace(/\u0000/g, "\\\"");
   }
 
   function deepResolveEscapedStrings(value) {
@@ -390,30 +446,98 @@
   }
 
   function tryParseJson(text) {
-    if (!text) {
+    var source = String(text || "").trim();
+    if (!source) {
       return { ok: false, value: null };
     }
 
-    var first = text[0];
-    var mayBeJson =
-      first === "{" ||
-      first === "[" ||
-      first === "\"" ||
-      first === "-" ||
-      (first >= "0" && first <= "9") ||
-      text === "true" ||
-      text === "false" ||
-      text === "null";
-
-    if (!mayBeJson) {
+    var first = source[0];
+    if (!isJsonStart(first) && source !== "true" && source !== "false" && source !== "null") {
       return { ok: false, value: null };
     }
 
     try {
-      return { ok: true, value: JSON.parse(text) };
+      return { ok: true, value: JSON.parse(source) };
     } catch (error) {
-      return { ok: false, value: null };
+      var normalized = escapeControlCharsInJsonStrings(source);
+      if (normalized === source) {
+        return { ok: false, value: null };
+      }
+
+      try {
+        return { ok: true, value: JSON.parse(normalized) };
+      } catch (normalizedError) {
+        return { ok: false, value: null };
+      }
     }
+  }
+
+  function escapeControlCharsInJsonStrings(text) {
+    var result = "";
+    var inString = false;
+    var escaped = false;
+    var changed = false;
+
+    // 只修复字符串字面量内部的真实控制字符，保留 JSON 结构外的空白。
+    for (var index = 0; index < text.length; index += 1) {
+      var char = text[index];
+
+      if (!inString) {
+        result += char;
+        if (char === "\"") {
+          inString = true;
+        }
+        continue;
+      }
+
+      if (escaped) {
+        result += char;
+        escaped = false;
+        continue;
+      }
+
+      if (char === "\\") {
+        result += char;
+        escaped = true;
+        continue;
+      }
+
+      if (char === "\"") {
+        result += char;
+        inString = false;
+        continue;
+      }
+
+      var replacement = getJsonControlCharEscape(char);
+      if (replacement) {
+        result += replacement;
+        changed = true;
+        continue;
+      }
+
+      result += char;
+    }
+
+    return changed ? result : text;
+  }
+
+  function getJsonControlCharEscape(char) {
+    if (char === "\n") {
+      return "\\n";
+    }
+    if (char === "\r") {
+      return "\\r";
+    }
+    if (char === "\t") {
+      return "\\t";
+    }
+
+    var code = char.charCodeAt(0);
+    if (code >= 0 && code < 32) {
+      return "\\u" + ("000" + code.toString(16)).slice(-4);
+    }
+
+    return "";
   }
 
   function decodeEscapedString(value) {
@@ -424,6 +548,22 @@
       .replace(/\r/g, "\\r")
       .replace(/\t/g, "\\t") + "\"";
     return JSON.parse(wrapped);
+  }
+
+  function tryDecodeEscapedString(value) {
+    try {
+      return { ok: true, value: decodeEscapedString(value) };
+    } catch (error) {
+      return { ok: false, value: "" };
+    }
+  }
+
+  function isJsonStart(char) {
+    return char === "{" ||
+      char === "[" ||
+      char === "\"" ||
+      char === "-" ||
+      (char >= "0" && char <= "9");
   }
 
   function showEditor() {
