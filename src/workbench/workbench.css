@@ -1,13 +1,13 @@
 :root {
-  --wb-bg: #111315;
-  --wb-panel: #191d20;
-  --wb-panel-strong: #20262a;
-  --wb-text: #ece7db;
-  --wb-muted: #8d9a9b;
-  --wb-line: #2f3838;
-  --wb-accent: #e6c35c;
-  --wb-danger: #ff766f;
-  --wb-ok: #8fd694;
+  --wb-bg: #282a36;
+  --wb-panel: #21222c;
+  --wb-panel-strong: #343746;
+  --wb-text: #f8f8f2;
+  --wb-muted: #6272a4;
+  --wb-line: #44475a;
+  --wb-accent: #f1fa8c;
+  --wb-danger: #ff5555;
+  --wb-ok: #50fa7b;
 }
 
 * {
@@ -125,7 +125,7 @@ textarea {
   border: 1px solid var(--wb-line);
   border-radius: 8px;
   outline: none;
-  background: #101214;
+  background: #282a36;
   color: var(--wb-text);
   padding: 0 12px;
 }
@@ -207,10 +207,10 @@ textarea {
   resize: none;
   border: 0;
   outline: none;
-  background: #101214;
+  background: #282a36;
   color: var(--wb-text);
   padding: 18px;
-  line-height: 1.65;
+  line-height: 1.52;
   tab-size: 2;
   overflow-y: auto;
   overflow-x: hidden;

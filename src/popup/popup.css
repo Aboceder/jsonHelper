@@ -1,12 +1,12 @@
 :root {
-  --bg: #f4f0e8;
-  --panel: #fffdf8;
-  --ink: #232522;
-  --muted: #6d706a;
-  --line: #d9cfbd;
-  --accent: #1f7661;
-  --accent-strong: #155446;
-  --danger: #ba382f;
+  --bg: #282a36;
+  --panel: #21222c;
+  --ink: #f8f8f2;
+  --muted: #6272a4;
+  --line: #44475a;
+  --accent: #f1fa8c;
+  --accent-strong: #50fa7b;
+  --danger: #ff5555;
 }
 
 * {
@@ -68,10 +68,10 @@ textarea,
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #171a18;
-  color: #f4ecd8;
+  background: #282a36;
+  color: var(--ink);
   font: inherit;
-  line-height: 1.55;
+  line-height: 1.52;
 }
 
 textarea {
@@ -96,7 +96,7 @@ button {
   height: 34px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #ebe3d4;
+  background: #343746;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
