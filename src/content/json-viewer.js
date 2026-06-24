@@ -47,21 +47,36 @@
       return "";
     }
 
-    var candidates = [];
-    var pre = document.body.querySelector("pre");
-
-    if (pre) {
-      candidates.push(pre.innerText || pre.textContent || "");
+    var helperSource = document.getElementById("json-helper-source");
+    if (helperSource) {
+      return String(helperSource.innerText || helperSource.textContent || "").trim();
     }
 
-    candidates.push(document.body.innerText || "");
-    candidates.push(document.body.textContent || "");
+    var contentType = String(document.contentType || "").toLowerCase();
+    var isJsonResponse = contentType.indexOf("json") !== -1;
+    var text = "";
 
-    for (var index = 0; index < candidates.length; index += 1) {
-      var text = String(candidates[index] || "").trim();
-      if (looksLikeJson(text)) {
-        return text;
-      }
+    if (isJsonResponse) {
+      text = readSinglePlainTextContainer() || document.body.innerText || document.body.textContent || "";
+    } else {
+      text = readSinglePlainTextContainer();
+    }
+
+    text = String(text || "").trim();
+    return looksLikeJson(text) ? text : "";
+  }
+
+  function readSinglePlainTextContainer() {
+    var children = Array.prototype.filter.call(document.body.children, function (child) {
+      return !child.hidden && child.tagName !== "SCRIPT" && child.tagName !== "STYLE";
+    });
+
+    if (children.length === 0) {
+      return document.body.textContent || "";
+    }
+
+    if (children.length === 1 && children[0].tagName === "PRE") {
+      return children[0].innerText || children[0].textContent || "";
     }
 
     return "";
