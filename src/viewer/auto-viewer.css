@@ -7,9 +7,9 @@ body {
 body {
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    #111315;
+    #282a36;
   background-size: 28px 28px;
-  color: #ece7db;
+  color: #f8f8f2;
   font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
   letter-spacing: 0;
 }
@@ -23,11 +23,11 @@ body {
 
 .auto-viewer-panel {
   width: min(640px, 100%);
-  border: 1px solid #2f3838;
+  border: 1px solid #44475a;
   border-radius: 8px;
-  background: #191d20;
+  background: #21222c;
   padding: 24px;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
 }
 
 .auto-viewer-panel p,
@@ -37,7 +37,7 @@ body {
 
 .auto-viewer-panel p {
   margin-bottom: 8px;
-  color: #e6c35c;
+  color: #f1fa8c;
   font-weight: 800;
 }
 
@@ -48,11 +48,11 @@ body {
 
 .auto-viewer-url {
   margin-top: 12px;
-  color: #8d9a9b;
-  line-height: 1.6;
+  color: #6272a4;
+  line-height: 1.52;
   overflow-wrap: anywhere;
 }
 
 .auto-viewer-error {
-  color: #ff766f;
+  color: #ff5555;
 }

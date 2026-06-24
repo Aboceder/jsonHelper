@@ -10,21 +10,21 @@
 }
 
 .jh-root {
-  --jh-bg: #111315;
-  --jh-panel: #191d20;
-  --jh-panel-strong: #20262a;
-  --jh-text: #ece7db;
-  --jh-muted: #8d9a9b;
-  --jh-line: #2f3838;
-  --jh-key: #8cc8ff;
-  --jh-string: #8fd694;
-  --jh-number: #ddb674;
-  --jh-boolean: #f29d7e;
-  --jh-null: #9aa0a6;
-  --jh-accent: #e6c35c;
-  --jh-danger: #ff766f;
-  --jh-match: rgba(230, 195, 92, 0.16);
-  --jh-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+  --jh-bg: #282a36;
+  --jh-panel: #21222c;
+  --jh-panel-strong: #343746;
+  --jh-text: #f8f8f2;
+  --jh-muted: #6272a4;
+  --jh-line: #44475a;
+  --jh-key: #8be9fd;
+  --jh-string: #50fa7b;
+  --jh-number: #ffb86c;
+  --jh-boolean: #ff79c6;
+  --jh-null: #bd93f9;
+  --jh-accent: #f1fa8c;
+  --jh-danger: #ff5555;
+  --jh-match: rgba(241, 250, 140, 0.16);
+  --jh-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
   min-height: 100vh;
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
@@ -169,7 +169,7 @@
   min-height: calc(100vh - 132px);
   padding: 18px;
   color: var(--jh-text);
-  line-height: 1.65;
+  line-height: 1.52;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -181,9 +181,9 @@
   align-items: baseline;
   gap: 4px;
   min-width: 0;
-  min-height: 26px;
+  min-height: 24px;
   padding: 2px 16px;
-  line-height: 1.55;
+  line-height: 1.42;
   overflow-wrap: anywhere;
 }
 
