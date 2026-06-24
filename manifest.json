@@ -3,7 +3,7 @@
   "name": "JSON Helper",
   "version": "0.1.0",
   "description": "自动格式化 JSON 响应，支持高亮、折叠、复制和转义字符解析。",
-  "permissions": ["scripting", "webNavigation"],
+  "permissions": ["scripting", "webNavigation", "clipboardRead"],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_title": "打开 JSON Helper"

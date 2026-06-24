@@ -27,12 +27,7 @@
     currentState.shouldResolveEscapes = !currentState.shouldResolveEscapes;
     writeStoredBoolean(ESCAPE_SETTING_KEY, currentState.shouldResolveEscapes);
     syncWorkbenchControls();
-
-    if (input.value.trim()) {
-      renderFromInput();
-    } else {
-      setStatus(currentState.shouldResolveEscapes ? "转义解析已开启" : "转义解析已关闭", "ok");
-    }
+    setStatus(currentState.shouldResolveEscapes ? "转义解析已开启" : "转义解析已关闭", "ok");
   });
 
   modeButton.addEventListener("click", function () {
@@ -102,15 +97,6 @@
     setStatus("编辑中");
   });
 
-  input.addEventListener("paste", function () {
-    window.clearTimeout(debounceTimer);
-    debounceTimer = window.setTimeout(function () {
-      if (input.value.trim()) {
-        renderFromInput();
-      }
-    }, 120);
-  });
-
   document.addEventListener("keydown", function (event) {
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
       event.preventDefault();
@@ -119,6 +105,7 @@
   });
 
   renderEmptyState();
+  renderClipboardJsonOnOpen();
   input.focus();
 
   function renderFromInput() {
@@ -130,8 +117,7 @@
     }
 
     try {
-      var renderText = prepareInputForRender(rawText);
-      var data = JSON.parse(renderText);
+      var data = parseInputData(rawText);
       renderJsonDocument(rawText, data);
       setStatus("已渲染 " + formatBytes(rawText.length), "ok");
     } catch (error) {
@@ -142,6 +128,32 @@
 
   function prepareInputForRender(rawText) {
     return currentState.shouldResolveEscapes ? parseEscapedInput(rawText) : rawText;
+  }
+
+  function parseInputData(rawText) {
+    return JSON.parse(prepareInputForRender(rawText));
+  }
+
+  function renderClipboardJsonOnOpen() {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      return;
+    }
+
+    navigator.clipboard.readText()
+      .then(function (clipboardText) {
+        var rawText = String(clipboardText || "").trim();
+        if (!rawText || input.value.trim()) {
+          return;
+        }
+
+        var data = parseInputData(rawText);
+        input.value = rawText;
+        renderJsonDocument(rawText, data);
+        setStatus("已从剪切板渲染 " + formatBytes(rawText.length), "ok");
+      })
+      .catch(function () {
+        // 无剪切板权限或剪切板不是 JSON 时，保持等待输入。
+      });
   }
 
   function renderEmptyState() {
