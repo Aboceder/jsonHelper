@@ -290,7 +290,7 @@
     if (typeof value === "string") {
       return createElement("span", {
         className: "jh-token jh-token-string",
-        text: JSON.stringify(value)
+        text: formatDisplayString(value)
       });
     }
 
@@ -312,6 +312,10 @@
       className: "jh-token jh-token-null",
       text: "null"
     });
+  }
+
+  function formatDisplayString(value) {
+    return "\"" + value.replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"";
   }
 
   function appendKey(row, key, isRoot) {
