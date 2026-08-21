@@ -4,6 +4,7 @@
 
 ## 当前功能
 
+- 共享核心库 `src/shared/json-helper-core.js`:把渲染、DOM 创建、剪贴板、转义解析等逻辑收拢到单一命名空间 `window.JSONHelper`,供 content / workbench / popup / auto-viewer 复用,消除跨文件重复代码。
 - 自动识别纯 JSON 页面并替换成格式化视图
 - 访问 GET 接口时保持原始地址栏路径不变，只接管当前页面渲染
 - JSON key、字符串、数字、布尔值、null 高亮

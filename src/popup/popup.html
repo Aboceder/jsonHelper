@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>JSON Helper</title>
-    <link rel="stylesheet" href="./popup.css">
+    <link rel="stylesheet" href="./popup.css" />
   </head>
   <body>
     <main class="popup-root">
@@ -13,12 +13,23 @@
           <p class="kicker">JSON Helper</p>
           <h1>格式化与转义解析</h1>
         </div>
-        <button id="clearButton" class="icon-button" type="button" title="清空内容">清空</button>
+        <button
+          id="clearButton"
+          class="icon-button"
+          type="button"
+          title="清空内容"
+        >
+          清空
+        </button>
       </header>
 
       <section class="workbench">
         <label class="field-label" for="jsonInput">输入</label>
-        <textarea id="jsonInput" spellcheck="false" placeholder='粘贴 JSON、JSON 字符串或包含 \u4e2d\u6587 的转义文本'></textarea>
+        <textarea
+          id="jsonInput"
+          spellcheck="false"
+          placeholder="粘贴 JSON、JSON 字符串或包含 \u4e2d\u6587 的转义文本"
+        ></textarea>
 
         <div class="toolbar" aria-label="JSON 操作">
           <button id="formatButton" type="button">格式化</button>
@@ -32,6 +43,7 @@
         <p id="message" class="message" role="status"></p>
       </section>
     </main>
+    <script src="../shared/json-helper-core.js"></script>
     <script src="./popup.js"></script>
   </body>
 </html>
