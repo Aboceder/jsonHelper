@@ -1,6 +1,4 @@
 (() => {
-  
-
   var HTML = window.JSONHelper;
 
   var input = document.getElementById("jsonInput");
@@ -22,14 +20,17 @@
     isRawMode: false,
     isCollapsed: false,
     isEditing: true,
-    shouldResolveEscapes: readStoredBoolean(ESCAPE_SETTING_KEY)
+    shouldResolveEscapes: readStoredBoolean(ESCAPE_SETTING_KEY),
   };
 
   escapeButton.addEventListener("click", () => {
     currentState.shouldResolveEscapes = !currentState.shouldResolveEscapes;
     writeStoredBoolean(ESCAPE_SETTING_KEY, currentState.shouldResolveEscapes);
     syncWorkbenchControls();
-    setStatus(currentState.shouldResolveEscapes ? "转义解析已开启" : "转义解析已关闭", "ok");
+    setStatus(
+      currentState.shouldResolveEscapes ? "转义解析已开启" : "转义解析已关闭",
+      "ok",
+    );
   });
 
   modeButton.addEventListener("click", () => {
@@ -129,7 +130,9 @@
   }
 
   function prepareInputForRender(rawText) {
-    return currentState.shouldResolveEscapes ? HTML.parseEscapedInput(rawText) : rawText;
+    return currentState.shouldResolveEscapes
+      ? HTML.parseEscapedInput(rawText)
+      : rawText;
   }
 
   function parseInputData(rawText) {
@@ -143,7 +146,8 @@
       return;
     }
 
-    navigator.clipboard.readText()
+    navigator.clipboard
+      .readText()
       .then((clipboardText) => {
         var rawText = String(clipboardText || "").trim();
         if (!rawText || input.value.trim()) {
@@ -185,17 +189,19 @@
     currentState.isEditing = false;
 
     var root = HTML.createElement("main", {
-      className: "workbench-result jh-root is-dark"
+      className: "workbench-result jh-root is-dark",
     });
-    var viewerShell = HTML.createElement("section", { className: "workbench-result-body" });
+    var viewerShell = HTML.createElement("section", {
+      className: "workbench-result-body",
+    });
     var treeView = HTML.createElement("div", {
       className: "workbench-tree-view jh-tree-view",
       role: "tree",
-      ariaLabel: "格式化 JSON"
+      ariaLabel: "格式化 JSON",
     });
     var rawView = HTML.createElement("pre", {
       className: "workbench-raw-view jh-raw-view",
-      text: currentState.formattedJson
+      text: currentState.formattedJson,
     });
 
     rawView.hidden = !currentState.isRawMode;
@@ -247,15 +253,28 @@
     rawButton.disabled = !hasVisibleResult;
     copyButton.disabled = !hasVisibleResult;
 
-    escapeButton.classList.toggle("is-active", currentState.shouldResolveEscapes);
-    escapeButton.setAttribute("aria-pressed", String(currentState.shouldResolveEscapes));
+    escapeButton.classList.toggle(
+      "is-active",
+      currentState.shouldResolveEscapes,
+    );
+    escapeButton.setAttribute(
+      "aria-pressed",
+      String(currentState.shouldResolveEscapes),
+    );
     modeButton.textContent = currentState.isEditing ? "渲染" : "编辑";
     modeButton.title = currentState.isEditing
       ? "渲染当前输入,快捷键 Command+Enter"
       : "返回编辑 JSON";
-    toggleCollapseButton.textContent = currentState.isCollapsed ? "展开" : "折叠";
-    toggleCollapseButton.title = currentState.isCollapsed ? "展开全部节点" : "折叠全部节点";
-    rawButton.classList.toggle("is-active", hasVisibleResult && currentState.isRawMode);
+    toggleCollapseButton.textContent = currentState.isCollapsed
+      ? "展开"
+      : "折叠";
+    toggleCollapseButton.title = currentState.isCollapsed
+      ? "展开全部节点"
+      : "折叠全部节点";
+    rawButton.classList.toggle(
+      "is-active",
+      hasVisibleResult && currentState.isRawMode,
+    );
   }
 
   function readStoredBoolean(key) {

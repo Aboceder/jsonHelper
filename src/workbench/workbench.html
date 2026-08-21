@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>JSON Helper Workbench</title>
-    <link rel="stylesheet" href="../styles/json-viewer.css">
-    <link rel="stylesheet" href="./workbench.css">
+    <link rel="stylesheet" href="../styles/json-viewer.css" />
+    <link rel="stylesheet" href="./workbench.css" />
   </head>
   <body>
     <main class="workbench-root">
@@ -26,18 +26,26 @@
             placeholder="搜索 key / value / path"
             aria-label="搜索 JSON 内容"
             disabled
-          >
+          />
           <nav class="workbench-actions" aria-label="JSON 操作">
-            <button id="escapeButton" type="button" aria-pressed="false">转义</button>
-            <button id="modeButton" class="is-primary" type="button">渲染</button>
-            <button id="toggleCollapseButton" type="button" disabled>折叠</button>
+            <button id="escapeButton" type="button" aria-pressed="false">
+              转义
+            </button>
+            <button id="modeButton" class="is-primary" type="button">
+              渲染
+            </button>
+            <button id="toggleCollapseButton" type="button" disabled>
+              折叠
+            </button>
             <button id="rawButton" type="button" disabled>Raw</button>
             <button id="copyButton" type="button" disabled>复制</button>
             <button id="clearButton" type="button">清空</button>
           </nav>
         </div>
 
-        <div class="workbench-status" id="statusText" role="status">等待输入</div>
+        <div class="workbench-status" id="statusText" role="status">
+          等待输入
+        </div>
       </header>
 
       <section class="workbench-page" aria-label="JSON 工作台">
@@ -46,7 +54,7 @@
             id="jsonInput"
             wrap="soft"
             spellcheck="false"
-            placeholder='粘贴 JSON、JSON 字符串，或包含 \u4e2d\u6587 的转义文本'
+            placeholder="粘贴 JSON、JSON 字符串，或包含 \u4e2d\u6587 的转义文本"
           ></textarea>
           <div id="viewerMount" class="viewer-mount"></div>
         </section>

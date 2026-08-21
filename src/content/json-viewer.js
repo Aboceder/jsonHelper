@@ -1,6 +1,4 @@
 (() => {
-  
-
   var HTML = window.JSONHelper;
   var ROOT_ID = "json-helper-root";
   var MAX_AUTO_RENDER_BYTES = 2 * 1024 * 1024;
@@ -50,7 +48,9 @@
 
     var helperSource = document.getElementById("json-helper-source");
     if (helperSource) {
-      return String(helperSource.innerText || helperSource.textContent || "").trim();
+      return String(
+        helperSource.innerText || helperSource.textContent || "",
+      ).trim();
     }
 
     var contentType = String(document.contentType || "").toLowerCase();
@@ -58,7 +58,11 @@
     var text = "";
 
     if (isJsonResponse) {
-      text = readSinglePlainTextContainer() || document.body.innerText || document.body.textContent || "";
+      text =
+        readSinglePlainTextContainer() ||
+        document.body.innerText ||
+        document.body.textContent ||
+        "";
       return extractJsonFromText(text);
     }
 
@@ -73,16 +77,29 @@
   }
 
   function readSparsePlainJsonDocument() {
-    var children = Array.prototype.filter.call(document.body.children, (child) => !child.hidden && child.tagName !== "SCRIPT" && child.tagName !== "STYLE");
+    var children = Array.prototype.filter.call(
+      document.body.children,
+      (child) =>
+        !child.hidden &&
+        child.tagName !== "SCRIPT" &&
+        child.tagName !== "STYLE",
+    );
 
     if (children.length > 3) {
       return "";
     }
 
-    var text = String(document.body.innerText || document.body.textContent || "").trim();
+    var text = String(
+      document.body.innerText || document.body.textContent || "",
+    ).trim();
     var firstObject = text.indexOf("{");
     var firstArray = text.indexOf("[");
-    var firstJsonIndex = firstObject === -1 ? firstArray : firstArray === -1 ? firstObject : Math.min(firstObject, firstArray);
+    var firstJsonIndex =
+      firstObject === -1
+        ? firstArray
+        : firstArray === -1
+          ? firstObject
+          : Math.min(firstObject, firstArray);
 
     if (firstJsonIndex === -1 || firstJsonIndex > 80) {
       return "";
@@ -116,7 +133,7 @@
     var escaped = false;
     var pairs = {
       "{": "}",
-      "[": "]"
+      "[": "]",
     };
 
     for (var index = startIndex + 1; index < text.length; index += 1) {
@@ -127,13 +144,13 @@
           escaped = false;
         } else if (char === "\\") {
           escaped = true;
-        } else if (char === "\"") {
+        } else if (char === '"') {
           inString = false;
         }
         continue;
       }
 
-      if (char === "\"") {
+      if (char === '"') {
         inString = true;
       } else if (char === "{" || char === "[") {
         stack.push(char);
@@ -153,7 +170,13 @@
   }
 
   function readSinglePlainTextContainer() {
-    var children = Array.prototype.filter.call(document.body.children, (child) => !child.hidden && child.tagName !== "SCRIPT" && child.tagName !== "STYLE");
+    var children = Array.prototype.filter.call(
+      document.body.children,
+      (child) =>
+        !child.hidden &&
+        child.tagName !== "SCRIPT" &&
+        child.tagName !== "STYLE",
+    );
 
     if (children.length === 0) {
       return document.body.textContent || "";
@@ -176,22 +199,23 @@
 
     var root = HTML.createElement("main", {
       id: ROOT_ID,
-      className: "jh-root jh-gate"
+      className: "jh-root jh-gate",
     });
 
     var panel = HTML.createElement("section", { className: "jh-gate-panel" });
-    panel.appendChild(HTML.createElement("p", { className: "jh-kicker", text: "JSON Helper" }));
+    panel.appendChild(
+      HTML.createElement("p", { className: "jh-kicker", text: "JSON Helper" }),
+    );
     panel.appendChild(
       HTML.createElement("h1", {
-        text: "这个 JSON 比较大"
-      })
+        text: "这个 JSON 比较大",
+      }),
     );
     panel.appendChild(
       HTML.createElement("p", {
         className: "jh-gate-copy",
-        text:
-          "检测到当前页面像是 JSON,但体积超过 2MB。为避免浏览器卡死,先暂停自动渲染。"
-      })
+        text: "检测到当前页面像是 JSON,但体积超过 2MB。为避免浏览器卡死,先暂停自动渲染。",
+      }),
     );
 
     var actions = HTML.createElement("div", { className: "jh-gate-actions" });
@@ -229,28 +253,32 @@
       data: data,
       formattedJson: JSON.stringify(data, null, 2),
       isRawMode: false,
-      isDark: true
+      isDark: true,
     };
 
     var root = HTML.createElement("main", {
       id: ROOT_ID,
-      className: "jh-root is-dark"
+      className: "jh-root is-dark",
     });
 
     var toolbar = createToolbar(state, root);
-    var viewerShell = HTML.createElement("section", { className: "jh-viewer-shell" });
+    var viewerShell = HTML.createElement("section", {
+      className: "jh-viewer-shell",
+    });
     var treeView = HTML.createElement("div", {
       className: "jh-tree-view",
       role: "tree",
-      ariaLabel: "格式化 JSON"
+      ariaLabel: "格式化 JSON",
     });
     var rawView = HTML.createElement("pre", {
       className: "jh-raw-view",
-      text: state.formattedJson
+      text: state.formattedJson,
     });
 
     rawView.hidden = true;
-    treeView.appendChild(HTML.renderValue(data, "", "", true, { enableInlineDecode: true }));
+    treeView.appendChild(
+      HTML.renderValue(data, "", "", true, { enableInlineDecode: true }),
+    );
     viewerShell.append(treeView, rawView);
     root.append(toolbar, viewerShell, HTML.createToast());
     document.body.appendChild(root);
@@ -262,14 +290,17 @@
     brand.append(
       HTML.createElement("span", { className: "jh-brand-mark", text: "{}" }),
       HTML.createElement("strong", { text: "JSON Helper" }),
-      HTML.createElement("span", { className: "jh-size", text: HTML.formatBytes(state.rawJson.length) })
+      HTML.createElement("span", {
+        className: "jh-size",
+        text: HTML.formatBytes(state.rawJson.length),
+      }),
     );
 
     var search = HTML.createElement("input", {
       className: "jh-search",
       type: "search",
       placeholder: "搜索 key / value / path",
-      ariaLabel: "搜索 JSON 内容"
+      ariaLabel: "搜索 JSON 内容",
     });
 
     var expandButton = HTML.createButton("展开", "展开全部节点");
@@ -294,7 +325,9 @@
     });
 
     copyButton.addEventListener("click", () => {
-      HTML.copyText(state.isRawMode ? state.formattedJson : state.formattedJson).then(() => {
+      HTML.copyText(
+        state.isRawMode ? state.formattedJson : state.formattedJson,
+      ).then(() => {
         HTML.showToast(root, "已复制 JSON");
       });
     });
@@ -309,8 +342,18 @@
       HTML.filterTree(root, search.value);
     });
 
-    var actions = HTML.createElement("nav", { className: "jh-actions", ariaLabel: "JSON 操作" });
-    actions.append(search, expandButton, collapseButton, rawButton, copyButton, themeButton);
+    var actions = HTML.createElement("nav", {
+      className: "jh-actions",
+      ariaLabel: "JSON 操作",
+    });
+    actions.append(
+      search,
+      expandButton,
+      collapseButton,
+      rawButton,
+      copyButton,
+      themeButton,
+    );
     toolbar.append(brand, actions);
     return toolbar;
   }
@@ -323,9 +366,13 @@
       HTML.createElement("h1", { text: "解析失败" }),
       HTML.createElement("p", {
         className: "jh-gate-copy",
-        text: error && error.message ? error.message : "当前内容不是合法 JSON。"
+        text:
+          error && error.message ? error.message : "当前内容不是合法 JSON。",
       }),
-      HTML.createElement("pre", { className: "jh-error-raw", text: rawJson.slice(0, 2000) })
+      HTML.createElement("pre", {
+        className: "jh-error-raw",
+        text: rawJson.slice(0, 2000),
+      }),
     );
     root.appendChild(panel);
   }
