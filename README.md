@@ -4,7 +4,7 @@
 
 ## 当前功能
 
-- 共享核心库 `src/shared/json-helper-core.js`:把渲染、DOM 创建、剪贴板、转义解析等逻辑收拢到单一命名空间 `window.JSONHelper`,供 content / workbench / popup / auto-viewer 复用,消除跨文件重复代码。
+- 共享核心库 `src/shared/json-helper-core.js`:把渲染、DOM 创建、剪贴板、转义解析等逻辑收拢到单一命名空间 `window.JSONHelper`,供 content / workbench / auto-viewer 复用,消除跨文件重复代码。
 - 自动识别纯 JSON 页面并替换成格式化视图
 - 访问 GET 接口时保持原始地址栏路径不变，只接管当前页面渲染
 - JSON key、字符串、数字、布尔值、null 高亮
@@ -14,8 +14,9 @@
 - Raw / Tree 视图切换
 - 深色 / 浅色主题切换
 - 字符串字段的转义解析与嵌套 JSON 解析
-- 点击插件图标打开双栏工作台，左侧输入原始内容，右侧渲染 JSON Viewer
+- 点击插件图标打开双栏工作台,左侧输入原始内容,右侧渲染 JSON Viewer
 - 工作台支持手动格式化、压缩、解析转义字符
+- 自动查看(URL 返回 JSON)与工作台(点图标)共用同一套顶部工具栏布局(`jh-toolbar`/`jh-brand`/`jh-search`/`jh-button`)与 `--jh-*` 配色变量,纯查看与编辑两种模式视觉一致
 
 ## 安装调试
 
