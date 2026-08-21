@@ -452,18 +452,44 @@
 
   function parseEncodedJsonValue(text) {
     var candidates = [text.trim()];
+    var pushUnique = (list, item) => {
+      if (typeof item === "string" && list.indexOf(item) === -1) {
+        list.push(item);
+      }
+    };
+
     var unquoted = unwrapQuotedText(text);
     if (unquoted !== text) {
-      candidates.push(unquoted);
-      candidates.push(decodeLooseQuotedJsonText(unquoted));
+      pushUnique(candidates, unquoted);
+      pushUnique(candidates, decodeLooseQuotedJsonText(unquoted));
     }
 
     [text, unquoted].forEach((candidate) => {
       var decoded = tryDecodeEscapedString(candidate);
       if (decoded.ok) {
-        candidates.push(decoded.value.trim());
+        pushUnique(candidates, decoded.value.trim());
       }
     });
+
+    // 方案 A:整段转义解码。最常见的用法是"整段 JSON 被转义成字符串字面量",
+    // 例如从日志复制来的 {\"code\":200}。这里把输入当作字符串内容直接包引号
+    // 解码(而不是先把引号预转义),逐层解开嵌套转义,每层得到一份候选。
+    var decodedWhole = text.trim();
+    for (var depth = 0; depth < 4; depth += 1) {
+      try {
+        decodedWhole = JSON.parse(
+          '"' +
+            decodedWhole
+              .replace(/\n/g, "\\n")
+              .replace(/\r/g, "\\r")
+              .replace(/\t/g, "\\t") +
+            '"'
+        );
+      } catch (error) {
+        break;
+      }
+      pushUnique(candidates, decodedWhole.trim());
+    }
 
     for (var index = 0; index < candidates.length; index += 1) {
       var parsed = parseJsonCascade(candidates[index]);
