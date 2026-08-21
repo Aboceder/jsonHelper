@@ -17,8 +17,9 @@
     credentials: "include",
     cache: "no-store",
     headers: {
-      Accept: "application/json, text/json, application/*+json;q=0.9, */*;q=0.8"
-    }
+      Accept:
+        "application/json, text/json, application/*+json;q=0.9, */*;q=0.8",
+    },
   })
     .then(function (response) {
       return response.text();

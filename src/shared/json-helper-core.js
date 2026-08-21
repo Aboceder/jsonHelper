@@ -14,21 +14,19 @@
  *  - 通过全局命名空间 window.JSONHelper 暴露,内容脚本与扩展页处于隔离世界,
  *    不会污染真实页面全局。
  */
-(function () {
-  "use strict";
-
+(() => {
   function createElement(tagName, options) {
     var element = document.createElement(tagName);
     options = options || {};
 
-    Object.keys(options).forEach(function (key) {
+    Object.keys(options).forEach((key) => {
       var value = options[key];
       if (key === "className") {
         element.className = value;
       } else if (key === "text") {
         element.textContent = value;
       } else if (key === "dataset") {
-        Object.keys(value).forEach(function (dataKey) {
+        Object.keys(value).forEach((dataKey) => {
           element.dataset[dataKey] = value[dataKey];
         });
       } else if (key === "ariaLabel") {
@@ -48,7 +46,7 @@
       className: "jh-button",
       type: "button",
       title: title || text,
-      text: text
+      text: text,
     });
   }
 
@@ -56,7 +54,7 @@
     return createElement("div", {
       className: "jh-toast",
       role: "status",
-      ariaLive: "polite"
+      ariaLive: "polite",
     });
   }
 
@@ -64,7 +62,7 @@
     var toast = root.querySelector(".jh-toast");
     toast.textContent = message;
     toast.classList.add("is-visible");
-    window.setTimeout(function () {
+    window.setTimeout(() => {
       toast.classList.remove("is-visible");
     }, 1600);
   }
@@ -105,18 +103,14 @@
     }
 
     var isArray = Array.isArray(value);
-    var keys = isArray
-      ? value.map(function (_, index) {
-          return index;
-        })
-      : Object.keys(value);
+    var keys = isArray ? value.map((_, index) => index) : Object.keys(value);
     var currentPath = path || "$";
     var node = createElement("div", {
       className: "jh-node",
       dataset: {
         path: currentPath,
-        search: buildSearchText(key, currentPath, value)
-      }
+        search: buildSearchText(key, currentPath, value),
+      },
     });
     var row = createElement("div", { className: "jh-row jh-row-branch" });
     var toggle = createButton("", isArray ? "折叠数组" : "折叠对象");
@@ -131,27 +125,35 @@
     row.appendChild(toggle);
     appendKey(row, key, isRoot);
     row.append(
-      createElement("span", { className: "jh-brace", text: isArray ? "[" : "{" }),
+      createElement("span", {
+        className: "jh-brace",
+        text: isArray ? "[" : "{",
+      }),
       createElement("span", {
         className: "jh-count",
-        text: isArray ? keys.length + " items" : keys.length + " keys"
-      })
+        text: isArray ? keys.length + " items" : keys.length + " keys",
+      }),
     );
 
     var children = createElement("div", { className: "jh-children" });
-    keys.forEach(function (childKey) {
+    keys.forEach((childKey) => {
       var childValue = value[childKey];
       var childPath = createChildPath(currentPath, childKey, isArray);
-      children.appendChild(renderValue(childValue, String(childKey), childPath, false, opts));
+      children.appendChild(
+        renderValue(childValue, String(childKey), childPath, false, opts),
+      );
     });
 
     var closeRow = createElement("div", { className: "jh-row jh-row-close" });
     closeRow.append(
       createElement("span", { className: "jh-close-spacer" }),
-      createElement("span", { className: "jh-brace", text: isArray ? "]" : "}" })
+      createElement("span", {
+        className: "jh-brace",
+        text: isArray ? "]" : "}",
+      }),
     );
 
-    toggle.addEventListener("click", function () {
+    toggle.addEventListener("click", () => {
       node.classList.toggle("is-collapsed");
     });
 
@@ -166,8 +168,8 @@
       className: "jh-row jh-row-leaf",
       dataset: {
         path: currentPath,
-        search: buildSearchText(key, currentPath, value)
-      }
+        search: buildSearchText(key, currentPath, value),
+      },
     });
 
     row.appendChild(createElement("span", { className: "jh-leaf-spacer" }));
@@ -177,10 +179,13 @@
     if (opts.enableInlineDecode && typeof value === "string") {
       var analysis = analyzeStringValue(value);
       if (analysis.hasResult) {
-        var decodeButton = createButton("解析", "解析这个字符串中的转义内容或嵌套 JSON");
+        var decodeButton = createButton(
+          "解析",
+          "解析这个字符串中的转义内容或嵌套 JSON",
+        );
         decodeButton.className = "jh-inline-action";
         row.appendChild(decodeButton);
-        decodeButton.addEventListener("click", function () {
+        decodeButton.addEventListener("click", () => {
           toggleDecodedPanel(row, analysis, currentPath);
         });
       }
@@ -193,43 +198,45 @@
     if (typeof value === "string") {
       return createElement("span", {
         className: "jh-token jh-token-string",
-        text: formatDisplayString(value)
+        text: formatDisplayString(value),
       });
     }
 
     if (typeof value === "number") {
       return createElement("span", {
         className: "jh-token jh-token-number",
-        text: String(value)
+        text: String(value),
       });
     }
 
     if (typeof value === "boolean") {
       return createElement("span", {
         className: "jh-token jh-token-boolean",
-        text: String(value)
+        text: String(value),
       });
     }
 
     return createElement("span", {
       className: "jh-token jh-token-null",
-      text: "null"
+      text: "null",
     });
   }
 
   function formatDisplayString(value) {
-    return "\"" + value.replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"";
+    return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
   }
 
   function appendKey(row, key, isRoot) {
     if (isRoot) {
-      row.appendChild(createElement("span", { className: "jh-root-label", text: "$" }));
+      row.appendChild(
+        createElement("span", { className: "jh-root-label", text: "$" }),
+      );
       return;
     }
 
     row.append(
       createElement("span", { className: "jh-key", text: JSON.stringify(key) }),
-      createElement("span", { className: "jh-colon", text: ": " })
+      createElement("span", { className: "jh-colon", text: ": " }),
     );
   }
 
@@ -252,7 +259,7 @@
   }
 
   function setCollapsed(root, shouldCollapse) {
-    root.querySelectorAll(".jh-node").forEach(function (node) {
+    root.querySelectorAll(".jh-node").forEach((node) => {
       if (node.querySelector(".jh-toggle:not(.is-empty)")) {
         node.classList.toggle("is-collapsed", shouldCollapse);
       }
@@ -261,19 +268,20 @@
 
   function filterTree(root, keyword) {
     var normalized = keyword.trim().toLowerCase();
-    root.querySelectorAll(".jh-match").forEach(function (node) {
+    root.querySelectorAll(".jh-match").forEach((node) => {
       node.classList.remove("jh-match");
     });
 
     if (!normalized) {
-      root.querySelectorAll(".jh-hidden-by-search").forEach(function (node) {
+      root.querySelectorAll(".jh-hidden-by-search").forEach((node) => {
         node.classList.remove("jh-hidden-by-search");
       });
       return;
     }
 
-    root.querySelectorAll("[data-search]").forEach(function (node) {
-      var matched = (node.dataset.search || "").toLowerCase().indexOf(normalized) !== -1;
+    root.querySelectorAll("[data-search]").forEach((node) => {
+      var matched =
+        (node.dataset.search || "").toLowerCase().indexOf(normalized) !== -1;
       node.classList.toggle("jh-match", matched);
       if (matched) {
         var parent = node.parentElement;
@@ -293,7 +301,7 @@
       directJson: null,
       decodedText: "",
       hasDecodedJson: false,
-      decodedJson: null
+      decodedJson: null,
     };
 
     var trimmed = value.trim();
@@ -332,11 +340,14 @@
     // 只把输入当成 JSON 字符串字面量来解析,不执行任何代码。
     // 约定:解析失败时主动抛出,由所有调用方(tryParseJson / tryDecodeEscapedString /
     // analyzeStringValue)自行 try/catch 处理——保持与旧实现一致的控制流。
-    var wrapped = '"' + value
-      .replace(/"/g, '\\"')
-      .replace(/\n/g, "\\n")
-      .replace(/\r/g, "\\r")
-      .replace(/\t/g, "\\t") + '"';
+    var wrapped =
+      '"' +
+      value
+        .replace(/"/g, '\\"')
+        .replace(/\n/g, "\\n")
+        .replace(/\r/g, "\\r")
+        .replace(/\t/g, "\\t") +
+      '"';
     // pi-lens-ignore: unchecked-throwing-call-js
     return JSON.parse(wrapped);
   }
@@ -352,12 +363,14 @@
     panel.appendChild(
       createElement("div", {
         className: "jh-decoded-title",
-        text: "解析结果 · " + path
-      })
+        text: "解析结果 · " + path,
+      }),
     );
 
     if (analysis.hasDirectJson) {
-      panel.appendChild(renderDecodedJson("字符串内嵌 JSON", analysis.directJson));
+      panel.appendChild(
+        renderDecodedJson("字符串内嵌 JSON", analysis.directJson),
+      );
     }
 
     if (analysis.hasDecodedJson) {
@@ -366,8 +379,8 @@
       panel.appendChild(
         createElement("pre", {
           className: "jh-decoded-text",
-          text: analysis.decodedText
-        })
+          text: analysis.decodedText,
+        }),
       );
     }
 
@@ -376,7 +389,9 @@
 
   function renderDecodedJson(title, value) {
     var wrapper = createElement("div", { className: "jh-decoded-json" });
-    wrapper.appendChild(createElement("div", { className: "jh-decoded-label", text: title }));
+    wrapper.appendChild(
+      createElement("div", { className: "jh-decoded-label", text: title }),
+    );
     wrapper.appendChild(renderValue(value, "", "$", true));
     return wrapper;
   }
@@ -391,22 +406,20 @@
     }
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text)
-        .catch(function () {
-          return fallbackCopy(text);
-        })
-        .then(function () {
-          return true;
-        });
+      return navigator.clipboard
+        .writeText(text)
+        .catch(() => fallbackCopy(text))
+        .then(() => true);
     }
 
-    return fallbackCopy(text).then(function () {
-      return true;
-    });
+    return fallbackCopy(text).then(() => true);
   }
 
   function fallbackCopy(text) {
-    var textarea = createElement("textarea", { className: "jh-copy-buffer", value: text });
+    var textarea = createElement("textarea", {
+      className: "jh-copy-buffer",
+      value: text,
+    });
     document.body.appendChild(textarea);
     textarea.select();
     document.execCommand("copy");
@@ -445,7 +458,7 @@
       candidates.push(decodeLooseQuotedJsonText(unquoted));
     }
 
-    [text, unquoted].forEach(function (candidate) {
+    [text, unquoted].forEach((candidate) => {
       var decoded = tryDecodeEscapedString(candidate);
       if (decoded.ok) {
         candidates.push(decoded.value.trim());
@@ -471,7 +484,10 @@
         return { ok: false, value: null };
       }
 
-      if (typeof parsed.value !== "string" || !shouldParseStringAgain(parsed.value)) {
+      if (
+        typeof parsed.value !== "string" ||
+        !shouldParseStringAgain(parsed.value)
+      ) {
         return parsed;
       }
 
@@ -483,17 +499,22 @@
 
   function shouldParseStringAgain(value) {
     var text = value.trim();
-    return Boolean(text) && (
-      isJsonStart(text[0]) ||
-      text.indexOf("\\\"") !== -1 ||
-      text.indexOf("\\{") !== -1 ||
-      text.indexOf("\\[") !== -1
+    return (
+      Boolean(text) &&
+      (isJsonStart(text[0]) ||
+        text.indexOf('\\"') !== -1 ||
+        text.indexOf("\\{") !== -1 ||
+        text.indexOf("\\[") !== -1)
     );
   }
 
   function unwrapQuotedText(text) {
     var source = String(text || "").trim();
-    if (source.length >= 2 && source[0] === "\"" && source[source.length - 1] === "\"") {
+    if (
+      source.length >= 2 &&
+      source[0] === '"' &&
+      source[source.length - 1] === '"'
+    ) {
       return source.slice(1, -1);
     }
 
@@ -503,8 +524,8 @@
   function decodeLooseQuotedJsonText(text) {
     return String(text || "")
       .replace(/\\\\"/g, "\u0000")
-      .replace(/\\"/g, "\"")
-      .replace(/\u0000/g, "\\\"");
+      .replace(/\\"/g, '"')
+      .replace(/\u0000/g, '\\"');
   }
 
   function deepResolveEscapedStrings(value) {
@@ -513,7 +534,7 @@
     }
 
     if (value && typeof value === "object") {
-      return Object.keys(value).reduce(function (next, key) {
+      return Object.keys(value).reduce((next, key) => {
         next[key] = deepResolveEscapedStrings(value[key]);
         return next;
       }, {});
@@ -540,7 +561,12 @@
     }
 
     var first = source[0];
-    if (!isJsonStart(first) && source !== "true" && source !== "false" && source !== "null") {
+    if (
+      !isJsonStart(first) &&
+      source !== "true" &&
+      source !== "false" &&
+      source !== "null"
+    ) {
       return { ok: false, value: null };
     }
 
@@ -572,7 +598,7 @@
 
       if (!inString) {
         result += char;
-        if (char === "\"") {
+        if (char === '"') {
           inString = true;
         }
         continue;
@@ -590,7 +616,7 @@
         continue;
       }
 
-      if (char === "\"") {
+      if (char === '"') {
         result += char;
         inString = false;
         continue;
@@ -637,11 +663,13 @@
   }
 
   function isJsonStart(char) {
-    return char === "{" ||
+    return (
+      char === "{" ||
       char === "[" ||
-      char === "\"" ||
+      char === '"' ||
       char === "-" ||
-      (char >= "0" && char <= "9");
+      (char >= "0" && char <= "9")
+    );
   }
 
   window.JSONHelper = {
@@ -668,6 +696,6 @@
     fallbackCopy: fallbackCopy,
     parseEscapedInput: parseEscapedInput,
     tryParseJson: tryParseJson,
-    deepResolveEscapedStrings: deepResolveEscapedStrings
+    deepResolveEscapedStrings: deepResolveEscapedStrings,
   };
 })();

@@ -1,6 +1,4 @@
 (() => {
-  
-
   var HTML = window.JSONHelper;
 
   var input = document.getElementById("jsonInput");
@@ -10,7 +8,10 @@
   document.getElementById("formatButton").addEventListener("click", () => {
     // 抛出由 runJsonOperation 内部的 try/catch 统一处理。
     // pi-lens-ignore: unchecked-throwing-call-js
-    runJsonOperation((text) => JSON.stringify(JSON.parse(text), null, 2), "已格式化 JSON");
+    runJsonOperation(
+      (text) => JSON.stringify(JSON.parse(text), null, 2),
+      "已格式化 JSON",
+    );
   });
 
   document.getElementById("minifyButton").addEventListener("click", () => {
