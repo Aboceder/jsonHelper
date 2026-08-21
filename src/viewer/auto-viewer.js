@@ -37,7 +37,6 @@
     script.src = "../content/json-viewer.js";
     document.body.appendChild(script);
   }
-
   function showError(message) {
     var title = document.querySelector(".auto-viewer-panel h1");
     title.textContent = "加载失败";
