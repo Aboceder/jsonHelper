@@ -23,6 +23,7 @@
   --jh-null: #bd93f9;
   --jh-accent: #f1fa8c;
   --jh-danger: #ff5555;
+  --jh-ok: #50fa7b;
   --jh-match: rgba(241, 250, 140, 0.16);
   --jh-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
   min-height: 100vh;
@@ -50,6 +51,7 @@
   --jh-null: #777872;
   --jh-accent: #9b6f00;
   --jh-danger: #bc2d24;
+  --jh-ok: #26733b;
   --jh-match: rgba(155, 111, 0, 0.16);
   --jh-shadow: 0 14px 36px rgba(53, 46, 35, 0.16);
 }

@@ -4,7 +4,6 @@
  * 被以下入口共用,消除跨文件重复代码:
  *  - src/content/json-viewer.js   (作为 content script 注入,与共享脚本同属隔离世界)
  *  - src/workbench/workbench.html (扩展页面,<script> 引入)
- *  - src/popup/popup.html         (扩展页面,<script> 引入)
  *  - src/viewer/auto-viewer.html  (扩展页面,<script> 引入)
  *
  * 设计约束:
@@ -428,7 +427,7 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  转义 / 嵌套 JSON 解析(工作台、popup 共用,不含 eval)                 *
+   *  转义 / 嵌套 JSON 解析(工作台与自动查看共用,不含 eval)                 *
    * ------------------------------------------------------------------ */
 
   function parseEscapedInput(text) {
