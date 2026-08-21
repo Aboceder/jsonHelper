@@ -9,37 +9,53 @@
   </head>
   <body>
     <main class="workbench-root">
-      <header class="workbench-header">
-        <div class="workbench-brand">
-          <span class="workbench-mark">{}</span>
-          <div>
-            <p>JSON Helper</p>
-            <h1>JSON 工作台</h1>
+      <header class="jh-toolbar workbench-header">
+        <div class="jh-brand workbench-brand">
+          <span class="jh-brand-mark">{}</span>
+          <div class="workbench-brand-text">
+            <strong>JSON Helper</strong>
+            <span class="workbench-title">JSON 工作台</span>
           </div>
         </div>
 
         <div class="workbench-controls" aria-label="工作台操作">
           <input
             id="searchInput"
-            class="workbench-search"
+            class="jh-search workbench-search"
             type="search"
             placeholder="搜索 key / value / path"
             aria-label="搜索 JSON 内容"
             disabled
           />
-          <nav class="workbench-actions" aria-label="JSON 操作">
-            <button id="escapeButton" type="button" aria-pressed="false">
+          <nav class="jh-actions workbench-actions" aria-label="JSON 操作">
+            <button
+              id="escapeButton"
+              class="jh-button"
+              type="button"
+              aria-pressed="false"
+            >
               转义
             </button>
-            <button id="modeButton" class="is-primary" type="button">
+            <button id="modeButton" class="jh-button is-primary" type="button">
               渲染
             </button>
-            <button id="toggleCollapseButton" type="button" disabled>
+            <button
+              id="toggleCollapseButton"
+              class="jh-button"
+              type="button"
+              disabled
+            >
               折叠
             </button>
-            <button id="rawButton" type="button" disabled>Raw</button>
-            <button id="copyButton" type="button" disabled>复制</button>
-            <button id="clearButton" type="button">清空</button>
+            <button id="rawButton" class="jh-button" type="button" disabled>
+              Raw
+            </button>
+            <button id="copyButton" class="jh-button" type="button" disabled>
+              复制
+            </button>
+            <button id="clearButton" class="jh-button" type="button">
+              清空
+            </button>
           </nav>
         </div>
 

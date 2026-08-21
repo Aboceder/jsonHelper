@@ -23,6 +23,7 @@
   --jh-null: #bd93f9;
   --jh-accent: #f1fa8c;
   --jh-danger: #ff5555;
+  --jh-ok: #50fa7b;
   --jh-match: rgba(241, 250, 140, 0.16);
   --jh-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
   min-height: 100vh;
@@ -31,7 +32,8 @@
     var(--jh-bg);
   background-size: 28px 28px;
   color: var(--jh-text);
-  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
+  font-family:
+    ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
   font-size: 14px;
   letter-spacing: 0;
 }
@@ -50,6 +52,7 @@
   --jh-null: #777872;
   --jh-accent: #9b6f00;
   --jh-danger: #bc2d24;
+  --jh-ok: #26733b;
   --jh-match: rgba(155, 111, 0, 0.16);
   --jh-shadow: 0 14px 36px rgba(53, 46, 35, 0.16);
 }
@@ -351,7 +354,9 @@
   background: var(--jh-panel-strong);
   color: var(--jh-text);
   padding: 10px 12px;
-  transition: transform 160ms ease, opacity 160ms ease;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease;
 }
 
 .jh-toast.is-visible {
