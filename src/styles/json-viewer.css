@@ -32,7 +32,8 @@
     var(--jh-bg);
   background-size: 28px 28px;
   color: var(--jh-text);
-  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
+  font-family:
+    ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
   font-size: 14px;
   letter-spacing: 0;
 }
@@ -353,7 +354,9 @@
   background: var(--jh-panel-strong);
   color: var(--jh-text);
   padding: 10px 12px;
-  transition: transform 160ms ease, opacity 160ms ease;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease;
 }
 
 .jh-toast.is-visible {
