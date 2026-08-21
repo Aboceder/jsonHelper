@@ -1,14 +1,4 @@
-:root {
-  --wb-bg: #282a36;
-  --wb-panel: #21222c;
-  --wb-panel-strong: #343746;
-  --wb-text: #f8f8f2;
-  --wb-muted: #6272a4;
-  --wb-line: #44475a;
-  --wb-accent: #f1fa8c;
-  --wb-danger: #ff5555;
-  --wb-ok: #50fa7b;
-}
+/* JSON Helper 工作台 —— 布局与自动查看页共用 json-viewer.css 的 --jh-* 变量与组件样式 */
 
 * {
   box-sizing: border-box;
@@ -25,9 +15,9 @@ body {
 body {
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    var(--wb-bg);
+    #282a36;
   background-size: 28px 28px;
-  color: var(--wb-text);
+  color: #f8f8f2;
   font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
   letter-spacing: 0;
 }
@@ -38,6 +28,26 @@ textarea {
 }
 
 .workbench-root {
+  /* 提供与自动查看页 jh-root 一致的 --jh-* 变量(dark 主题)。
+     这些变量原本定义在 .jh-root 选择器上,但工作台 header 并不在 .jh-root 内,
+     所以在此处为整个工作台页面补齐一份,确保 header 与渲染区配色统一。 */
+  --jh-bg: #282a36;
+  --jh-panel: #21222c;
+  --jh-panel-strong: #343746;
+  --jh-text: #f8f8f2;
+  --jh-muted: #6272a4;
+  --jh-line: #44475a;
+  --jh-key: #8be9fd;
+  --jh-string: #50fa7b;
+  --jh-number: #ffb86c;
+  --jh-boolean: #ff79c6;
+  --jh-null: #bd93f9;
+  --jh-accent: #f1fa8c;
+  --jh-danger: #ff5555;
+  --jh-ok: #50fa7b;
+  --jh-match: rgba(241, 250, 140, 0.16);
+  --jh-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
+
   width: 100%;
   height: 100vh;
   display: grid;
@@ -45,69 +55,47 @@ textarea {
   overflow: hidden;
 }
 
+/* header 复用 json-viewer.css 的 .jh-toolbar 基础样式 */
 .workbench-header {
+  position: static;
   display: grid;
   grid-template-columns: minmax(190px, auto) minmax(360px, 1fr) minmax(132px, auto);
-  align-items: center;
   gap: 14px;
   min-height: 64px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--wb-line);
-  background: color-mix(in srgb, var(--wb-panel) 94%, transparent);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
 }
 
 .workbench-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   min-width: 0;
 }
 
-.workbench-mark {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border: 1px solid var(--wb-line);
-  border-radius: 8px;
-  background: var(--wb-panel-strong);
-  color: var(--wb-accent);
-  font-weight: 800;
+.workbench-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
 }
 
-.workbench-brand p,
-.workbench-brand h1 {
-  margin: 0;
-}
-
-.workbench-brand p {
-  color: var(--wb-accent);
+.workbench-title {
+  color: var(--jh-muted);
   font-size: 12px;
-  font-weight: 800;
-}
-
-.workbench-brand h1 {
-  margin-top: 2px;
-  font-size: 18px;
   line-height: 1.2;
 }
 
 .workbench-status {
   min-width: 0;
   max-width: 220px;
-  color: var(--wb-muted);
+  color: var(--jh-muted);
   font-size: 13px;
   text-align: right;
   overflow-wrap: anywhere;
 }
 
 .workbench-status.is-error {
-  color: var(--wb-danger);
+  color: var(--jh-danger);
 }
 
 .workbench-status.is-ok {
-  color: var(--wb-ok);
+  color: var(--jh-ok);
 }
 
 .workbench-controls {
@@ -121,63 +109,20 @@ textarea {
 .workbench-search {
   width: 100%;
   min-width: 0;
-  height: 34px;
-  border: 1px solid var(--wb-line);
-  border-radius: 8px;
-  outline: none;
-  background: #282a36;
-  color: var(--wb-text);
-  padding: 0 12px;
-}
-
-.workbench-search:focus {
-  border-color: var(--wb-accent);
-}
-
-.workbench-search:disabled {
-  opacity: 0.52;
 }
 
 .workbench-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  min-width: 0;
   gap: 6px;
 }
 
-.workbench-actions button {
-  flex: 0 0 auto;
-  height: 34px;
-  border: 1px solid var(--wb-line);
-  border-radius: 8px;
-  background: var(--wb-panel-strong);
-  color: var(--wb-text);
-  padding: 0 10px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.workbench-actions button:hover,
-.workbench-actions button.is-active {
-  border-color: var(--wb-accent);
-  color: var(--wb-accent);
-}
-
 .workbench-actions button.is-primary {
-  border-color: color-mix(in srgb, var(--wb-accent) 68%, var(--wb-line));
-  background: color-mix(in srgb, var(--wb-accent) 18%, var(--wb-panel-strong));
+  border-color: color-mix(in srgb, var(--jh-accent) 68%, var(--jh-line));
+  background: color-mix(in srgb, var(--jh-accent) 18%, var(--jh-panel-strong));
 }
 
 .workbench-actions button[aria-pressed="true"] {
-  border-color: var(--wb-ok);
-  color: var(--wb-ok);
-}
-
-.workbench-actions button:disabled {
-  cursor: default;
-  opacity: 0.45;
+  border-color: var(--jh-ok);
+  color: var(--jh-ok);
 }
 
 .workbench-page {
@@ -194,9 +139,9 @@ textarea {
   height: 100%;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--jh-line);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--wb-panel) 72%, transparent);
+  background: color-mix(in srgb, var(--jh-panel) 72%, transparent);
   overflow: hidden;
 }
 
@@ -207,8 +152,8 @@ textarea {
   resize: none;
   border: 0;
   outline: none;
-  background: #282a36;
-  color: var(--wb-text);
+  background: var(--jh-bg);
+  color: var(--jh-text);
   padding: 18px;
   line-height: 1.52;
   tab-size: 2;
@@ -219,7 +164,7 @@ textarea {
 }
 
 #jsonInput::placeholder {
-  color: color-mix(in srgb, var(--wb-muted) 72%, transparent);
+  color: color-mix(in srgb, var(--jh-muted) 72%, transparent);
 }
 
 .viewer-mount {
