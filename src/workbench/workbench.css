@@ -18,7 +18,8 @@ body {
     #282a36;
   background-size: 28px 28px;
   color: #f8f8f2;
-  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
+  font-family:
+    ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
   letter-spacing: 0;
 }
 
@@ -59,7 +60,10 @@ textarea {
 .workbench-header {
   position: static;
   display: grid;
-  grid-template-columns: minmax(190px, auto) minmax(360px, 1fr) minmax(132px, auto);
+  grid-template-columns: minmax(190px, auto) minmax(360px, 1fr) minmax(
+      132px,
+      auto
+    );
   gap: 14px;
   min-height: 64px;
 }
