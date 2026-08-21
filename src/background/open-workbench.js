@@ -19,9 +19,9 @@ chrome.webNavigation.onCompleted.addListener(function (details) {
 
   chrome.scripting.executeScript({
     target: { tabId: details.tabId },
-    files: ["src/content/json-viewer.js"]
+    files: ["src/shared/json-helper-core.js", "src/content/json-viewer.js"]
   }, function () {
-    // 受限页面不能注入，忽略即可。
+    // 受限页面不能注入,忽略即可。
     ignoreRuntimeError();
   });
 });
