@@ -1,10 +1,8 @@
 /**
  * JSON Helper 共享核心库
  *
- * 被以下入口共用,消除跨文件重复代码:
- *  - src/content/json-viewer.js   (作为 content script 注入,与共享脚本同属隔离世界)
+ * 被 JSON Helper 页面复用:
  *  - src/workbench/workbench.html (扩展页面,<script> 引入)
- *  - src/viewer/auto-viewer.html  (扩展页面,<script> 引入)
  *
  * 设计约束:
  *  - 不引入第三方依赖,保持静态插件结构。
@@ -83,7 +81,38 @@
 
     var first = text[0];
     var last = text[text.length - 1];
-    return (first === "{" && last === "}") || (first === "[" && last === "]");
+    if (!((first === "{" && last === "}") || (first === "[" && last === "]"))) {
+      return false;
+    }
+
+    var index = 1;
+    while (index < text.length - 1 && isJsonWhitespace(text[index])) {
+      index += 1;
+    }
+    if (index >= text.length - 1) {
+      return true;
+    }
+
+    var next = text[index];
+    if (first === "{") {
+      return next === '"' || next === "}";
+    }
+
+    return (
+      next === '"' ||
+      next === "{" ||
+      next === "[" ||
+      next === "-" ||
+      next === "t" ||
+      next === "f" ||
+      next === "n" ||
+      next === "]" ||
+      (next >= "0" && next <= "9")
+    );
+  }
+
+  function isJsonWhitespace(char) {
+    return char === " " || char === "\n" || char === "\r" || char === "\t";
   }
 
   /**
@@ -94,7 +123,7 @@
    * @param {string} path   JSONPath,根节点为 "$"
    * @param {boolean} isRoot 是否为根节点
    * @param {Object} [opts] 选项:
-   *   - enableInlineDecode {boolean} 为字符串行渲染"解析"按钮(content 用它)
+   *   - enableInlineDecode {boolean} 为字符串行渲染"解析"按钮
    */
   function renderValue(value, key, path, isRoot, opts) {
     if (value === null || typeof value !== "object") {
@@ -267,27 +296,50 @@
 
   function filterTree(root, keyword) {
     var normalized = keyword.trim().toLowerCase();
+    var nodes = root.querySelectorAll("[data-search]");
+
     root.querySelectorAll(".jh-match").forEach((node) => {
       node.classList.remove("jh-match");
     });
+    root.querySelectorAll(".jh-hidden-by-search").forEach((node) => {
+      node.classList.remove("jh-hidden-by-search");
+    });
 
     if (!normalized) {
-      root.querySelectorAll(".jh-hidden-by-search").forEach((node) => {
-        node.classList.remove("jh-hidden-by-search");
-      });
       return;
     }
 
-    root.querySelectorAll("[data-search]").forEach((node) => {
+    var keep = new Set();
+    var markKeep = (node) => {
+      if (node) {
+        keep.add(node);
+      }
+    };
+
+    nodes.forEach((node) => {
       var matched =
         (node.dataset.search || "").toLowerCase().indexOf(normalized) !== -1;
       node.classList.toggle("jh-match", matched);
-      if (matched) {
-        var parent = node.parentElement;
-        while (parent && parent !== root) {
-          parent.classList.remove("is-collapsed");
-          parent = parent.parentElement;
+      if (!matched) {
+        return;
+      }
+
+      markKeep(node);
+      node.querySelectorAll("[data-search]").forEach(markKeep);
+
+      var parent = node.parentElement;
+      while (parent && parent !== root) {
+        parent.classList.remove("is-collapsed");
+        if (parent.hasAttribute("data-search")) {
+          markKeep(parent);
         }
+        parent = parent.parentElement;
+      }
+    });
+
+    nodes.forEach((node) => {
+      if (!keep.has(node)) {
+        node.classList.add("jh-hidden-by-search");
       }
     });
   }
@@ -427,7 +479,7 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  转义 / 嵌套 JSON 解析(工作台与自动查看共用,不含 eval)                 *
+   *  转义 / 嵌套 JSON 解析(不含 eval)                 *
    * ------------------------------------------------------------------ */
 
   function parseEscapedInput(text) {
@@ -697,6 +749,75 @@
     );
   }
 
+  var THEME_SETTING_KEY = "jsonHelperTheme";
+
+  function isExtensionPage() {
+    return window.location && window.location.protocol === "chrome-extension:";
+  }
+
+  function hasExtensionStorage() {
+    return (
+      typeof chrome !== "undefined" && chrome.storage && chrome.storage.local
+    );
+  }
+
+  function readStoredTheme() {
+    if (!isExtensionPage()) {
+      return "dark";
+    }
+
+    try {
+      return window.localStorage.getItem(THEME_SETTING_KEY) === "light"
+        ? "light"
+        : "dark";
+    } catch (error) {
+      return "dark";
+    }
+  }
+
+  function writeStoredTheme(theme) {
+    if (isExtensionPage()) {
+      try {
+        window.localStorage.setItem(THEME_SETTING_KEY, theme);
+      } catch (error) {
+        // 存储不可用时仍保持当前页面内的主题。
+      }
+    }
+
+    if (hasExtensionStorage()) {
+      var payload = {};
+      payload[THEME_SETTING_KEY] = theme;
+      chrome.storage.local.set(payload);
+    }
+  }
+
+  function loadStoredTheme(callback) {
+    var fallback = readStoredTheme();
+    if (!hasExtensionStorage()) {
+      callback(fallback);
+      return;
+    }
+
+    chrome.storage.local.get(THEME_SETTING_KEY, (result) => {
+      if (chrome.runtime && chrome.runtime.lastError) {
+        callback(fallback);
+        return;
+      }
+
+      var stored = result && result[THEME_SETTING_KEY];
+      callback(stored === "light" || stored === "dark" ? stored : fallback);
+    });
+  }
+
+  function applyTheme(root, isDark) {
+    if (!root) {
+      return;
+    }
+
+    root.classList.toggle("is-dark", isDark);
+    root.classList.toggle("is-light", !isDark);
+  }
+
   window.JSONHelper = {
     createElement: createElement,
     createButton: createButton,
@@ -722,5 +843,9 @@
     parseEscapedInput: parseEscapedInput,
     tryParseJson: tryParseJson,
     deepResolveEscapedStrings: deepResolveEscapedStrings,
+    readStoredTheme: readStoredTheme,
+    writeStoredTheme: writeStoredTheme,
+    loadStoredTheme: loadStoredTheme,
+    applyTheme: applyTheme,
   };
 })();
