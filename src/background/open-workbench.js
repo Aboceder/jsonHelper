@@ -1,39 +1,60 @@
-chrome.action.onClicked.addListener(function () {
-  chrome.tabs.create({
-    url: chrome.runtime.getURL("src/workbench/workbench.html"),
+var PENDING_JSON_KEY = "jsonHelperPending";
+var HELPER_PAGE = "src/workbench/workbench.html";
+
+chrome.action.onClicked.addListener(function (tab) {
+  collectPageJson(tab, function (payload) {
+    storePendingJson(payload, function () {
+      chrome.tabs.create({
+        url: chrome.runtime.getURL(HELPER_PAGE),
+      });
+    });
   });
 });
 
-chrome.webNavigation.onCompleted.addListener(function (details) {
-  if (details.frameId !== 0 || !canInjectIntoUrl(details.url)) {
+function collectPageJson(tab, callback) {
+  if (!tab || !tab.id) {
+    callback(null);
     return;
   }
 
-  chrome.scripting.insertCSS(
-    {
-      target: { tabId: details.tabId },
-      files: ["src/styles/json-viewer.css"],
-    },
-    function () {
-      // 受限页面不能注入，忽略即可。
+  chrome.tabs.sendMessage(
+    tab.id,
+    { type: "json-helper-extract" },
+    function (response) {
       ignoreRuntimeError();
+      if (response && response.json) {
+        callback({
+          text: String(response.json),
+          sourceUrl: response.url || tab.url || "",
+        });
+        return;
+      }
+
+      callback(null);
     },
   );
+}
 
-  chrome.scripting.executeScript(
-    {
-      target: { tabId: details.tabId },
-      files: ["src/shared/json-helper-core.js", "src/content/json-viewer.js"],
-    },
-    function () {
-      // 受限页面不能注入,忽略即可。
+function storePendingJson(payload, callback) {
+  if (!chrome.storage || !chrome.storage.session) {
+    callback();
+    return;
+  }
+
+  if (!payload) {
+    chrome.storage.session.remove(PENDING_JSON_KEY, function () {
       ignoreRuntimeError();
-    },
-  );
-});
+      callback();
+    });
+    return;
+  }
 
-function canInjectIntoUrl(url) {
-  return /^(https?|file):\/\//.test(url || "");
+  var next = {};
+  next[PENDING_JSON_KEY] = payload;
+  chrome.storage.session.set(next, function () {
+    ignoreRuntimeError();
+    callback();
+  });
 }
 
 function ignoreRuntimeError() {

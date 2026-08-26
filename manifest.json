@@ -2,9 +2,8 @@
   "manifest_version": 3,
   "name": "JSON Helper",
   "version": "0.1.0",
-  "description": "自动格式化 JSON 响应，支持高亮、折叠、复制和转义字符解析。",
-  "permissions": ["scripting", "webNavigation", "clipboardRead"],
-  "host_permissions": ["<all_urls>"],
+  "description": "格式化 JSON 响应，支持高亮、折叠、复制和转义字符解析。",
+  "permissions": ["clipboardRead", "storage"],
   "action": {
     "default_title": "打开 JSON Helper"
   },
@@ -14,8 +13,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["src/shared/json-helper-core.js", "src/content/json-viewer.js"],
-      "css": ["src/styles/json-viewer.css"],
+      "js": ["src/content/extract-json.js"],
       "run_at": "document_idle"
     }
   ],
@@ -24,5 +22,17 @@
     "32": "icons/icon16.png",
     "48": "icons/icon16.png",
     "128": "icons/icon16.png"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/workbench/workbench.html",
+        "src/workbench/workbench.js",
+        "src/workbench/workbench.css",
+        "src/shared/json-helper-core.js",
+        "src/styles/json-viewer.css"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ]
 }
