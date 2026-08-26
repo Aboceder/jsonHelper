@@ -335,6 +335,11 @@
   outline: 1px solid color-mix(in srgb, var(--jh-accent) 48%, transparent);
 }
 
+.jh-hidden-by-search,
+.jh-hidden-by-search + .jh-decoded-panel {
+  display: none;
+}
+
 .jh-copy-buffer {
   position: fixed;
   left: -9999px;

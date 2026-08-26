@@ -1,4 +1,4 @@
-/* JSON Helper 工作台 —— 布局与自动查看页共用 json-viewer.css 的 --jh-* 变量与组件样式 */
+/* JSON Helper 页面 —— 布局与 json-viewer.css 的 --jh-* 变量与组件样式 */
 
 * {
   box-sizing: border-box;
@@ -23,15 +23,20 @@ body {
   letter-spacing: 0;
 }
 
+body:has(.workbench-root.is-light) {
+  background:
+    linear-gradient(90deg, rgba(32, 33, 31, 0.04) 1px, transparent 1px),
+    #f6f3ec;
+  color: #20211f;
+}
+
 button,
 textarea {
   font: inherit;
 }
 
 .workbench-root {
-  /* 提供与自动查看页 jh-root 一致的 --jh-* 变量(dark 主题)。
-     这些变量原本定义在 .jh-root 选择器上,但工作台 header 并不在 .jh-root 内,
-     所以在此处为整个工作台页面补齐一份,确保 header 与渲染区配色统一。 */
+  /* header 不在 .jh-root 内, 这里补一份 --jh-* 变量, 确保顶栏与渲染区配色统一。 */
   --jh-bg: #282a36;
   --jh-panel: #21222c;
   --jh-panel-strong: #343746;
@@ -54,6 +59,25 @@ textarea {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
+}
+
+.workbench-root.is-light {
+  --jh-bg: #f6f3ec;
+  --jh-panel: #fffdf7;
+  --jh-panel-strong: #ece5d7;
+  --jh-text: #20211f;
+  --jh-muted: #717069;
+  --jh-line: #d8d0be;
+  --jh-key: #0a6ebd;
+  --jh-string: #26733b;
+  --jh-number: #9b5d18;
+  --jh-boolean: #bd4b32;
+  --jh-null: #777872;
+  --jh-accent: #9b6f00;
+  --jh-danger: #bc2d24;
+  --jh-ok: #26733b;
+  --jh-match: rgba(155, 111, 0, 0.16);
+  --jh-shadow: 0 14px 36px rgba(53, 46, 35, 0.16);
 }
 
 /* header 复用 json-viewer.css 的 .jh-toolbar 基础样式 */

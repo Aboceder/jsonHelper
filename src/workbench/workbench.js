@@ -10,7 +10,10 @@
   var toggleCollapseButton = document.getElementById("toggleCollapseButton");
   var rawButton = document.getElementById("rawButton");
   var copyButton = document.getElementById("copyButton");
-  var ESCAPE_SETTING_KEY = "jsonHelperWorkbenchResolveEscapes";
+  var themeButton = document.getElementById("themeButton");
+  var workbenchRoot = document.querySelector(".workbench-root");
+  var ESCAPE_SETTING_KEY = "jsonHelperResolveEscapes";
+  var PENDING_JSON_KEY = "jsonHelperPending";
   var debounceTimer = 0;
   var currentRoot = null;
   var currentState = {
@@ -20,8 +23,15 @@
     isRawMode: false,
     isCollapsed: false,
     isEditing: true,
+    isDark: HTML.readStoredTheme() !== "light",
     shouldResolveEscapes: readStoredBoolean(ESCAPE_SETTING_KEY),
   };
+
+  applyWorkbenchTheme();
+  HTML.loadStoredTheme((theme) => {
+    currentState.isDark = theme !== "light";
+    applyWorkbenchTheme();
+  });
 
   escapeButton.addEventListener("click", () => {
     currentState.shouldResolveEscapes = !currentState.shouldResolveEscapes;
@@ -43,15 +53,26 @@
   });
 
   copyButton.addEventListener("click", () => {
-    HTML.copyText(currentState.formattedJson).then((copied) => {
+    var text = currentState.isRawMode
+      ? currentState.rawJson
+      : currentState.formattedJson;
+    var message = currentState.isRawMode ? "已复制原文" : "已复制 JSON";
+    HTML.copyText(text).then((copied) => {
       if (copied) {
-        setStatus("已复制 JSON", "ok");
+        setStatus(message, "ok");
         if (currentRoot) {
-          HTML.showToast(currentRoot, "已复制 JSON");
+          HTML.showToast(currentRoot, message);
         }
       }
     });
   });
+
+  themeButton.addEventListener("click", () => {
+    currentState.isDark = !currentState.isDark;
+    applyWorkbenchTheme();
+    HTML.writeStoredTheme(currentState.isDark ? "dark" : "light");
+  });
+
   document.getElementById("clearButton").addEventListener("click", () => {
     input.value = "";
     searchInput.value = "";
@@ -108,7 +129,7 @@
   });
 
   renderEmptyState();
-  renderClipboardJsonOnOpen();
+  loadInitialJson();
   input.focus();
 
   function renderFromInput() {
@@ -136,28 +157,99 @@
   }
 
   function parseInputData(rawText) {
-    // 约定:解析失败时抛出,由调用方(renderFromInput / renderClipboardJsonOnOpen)try/catch。
+    // 约定:解析失败时抛出,由调用方(renderFromInput / loadInitialJson)try/catch。
     // pi-lens-ignore: unchecked-throwing-call-js
     return JSON.parse(prepareInputForRender(rawText));
   }
 
-  function renderClipboardJsonOnOpen() {
-    if (!navigator.clipboard || !navigator.clipboard.readText) {
+  function loadInitialJson() {
+    if (window.parent !== window) {
+      listenForEmbeddedJson();
       return;
     }
 
-    navigator.clipboard
-      .readText()
-      .then((clipboardText) => {
-        var rawText = String(clipboardText || "").trim();
-        if (!rawText || input.value.trim()) {
+    readPendingJson()
+      .then((pending) => {
+        if (pending && pending.text) {
+          renderImportedJson(
+            pending.text,
+            pending.sourceUrl ? "已从当前页面渲染 " : "已渲染 ",
+          );
+          return;
+        }
+        return renderClipboardJsonOnOpen();
+      })
+      .catch(() => {
+        renderClipboardJsonOnOpen();
+      });
+  }
+
+  function listenForEmbeddedJson() {
+    window.addEventListener("message", (event) => {
+      if (!event.data || event.data.type !== "json-helper-init") {
+        return;
+      }
+
+      renderImportedJson(
+        event.data.text,
+        event.data.sourceUrl ? "已从当前页面渲染 " : "已渲染 ",
+      );
+    });
+    window.parent.postMessage({ type: "json-helper-ready" }, "*");
+  }
+
+  function readPendingJson() {
+    if (!chrome.storage || !chrome.storage.session) {
+      return Promise.resolve(null);
+    }
+
+    return new Promise((resolve) => {
+      chrome.storage.session.get(PENDING_JSON_KEY, (result) => {
+        if (chrome.runtime && chrome.runtime.lastError) {
+          resolve(null);
           return;
         }
 
-        var data = parseInputData(rawText);
-        input.value = rawText;
-        renderJsonDocument(rawText, data);
-        setStatus("已从剪切板渲染 " + HTML.formatBytes(rawText.length), "ok");
+        var pending = result && result[PENDING_JSON_KEY];
+        chrome.storage.session.remove(PENDING_JSON_KEY, () => {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            resolve(pending || null);
+            return;
+          }
+          resolve(pending || null);
+        });
+      });
+    });
+  }
+
+  function renderImportedJson(rawText, statusPrefix) {
+    var text = String(rawText || "").trim();
+    if (!text || input.value.trim()) {
+      return false;
+    }
+
+    input.value = text;
+    try {
+      var data = parseInputData(text);
+      renderJsonDocument(text, data);
+      setStatus(statusPrefix + HTML.formatBytes(text.length), "ok");
+      return true;
+    } catch (error) {
+      showEditor();
+      setStatus(error.message || "不是合法 JSON", "error");
+      return true;
+    }
+  }
+
+  function renderClipboardJsonOnOpen() {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      return Promise.resolve();
+    }
+
+    return navigator.clipboard
+      .readText()
+      .then((clipboardText) => {
+        renderImportedJson(clipboardText, "已从剪切板渲染 ");
       })
       .catch(() => {
         // 无剪切板权限或剪切板不是 JSON 时,保持等待输入。
@@ -189,8 +281,9 @@
     currentState.isEditing = false;
 
     var root = HTML.createElement("main", {
-      className: "workbench-result jh-root is-dark",
+      className: "workbench-result jh-root",
     });
+    HTML.applyTheme(root, currentState.isDark);
     var viewerShell = HTML.createElement("section", {
       className: "workbench-result-body",
     });
@@ -201,12 +294,14 @@
     });
     var rawView = HTML.createElement("pre", {
       className: "workbench-raw-view jh-raw-view",
-      text: currentState.formattedJson,
+      text: currentState.rawJson,
     });
 
     rawView.hidden = !currentState.isRawMode;
     treeView.hidden = currentState.isRawMode;
-    treeView.appendChild(HTML.renderValue(data, "", "", true));
+    treeView.appendChild(
+      HTML.renderValue(data, "", "", true, { enableInlineDecode: true }),
+    );
     viewerShell.append(treeView, rawView);
     root.append(viewerShell, HTML.createToast());
     mount.appendChild(root);
@@ -290,6 +385,13 @@
       window.localStorage.setItem(key, String(value));
     } catch (error) {
       // 存储不可用时仍保持当前页面内的开关状态。
+    }
+  }
+
+  function applyWorkbenchTheme() {
+    HTML.applyTheme(workbenchRoot, currentState.isDark);
+    if (currentRoot) {
+      HTML.applyTheme(currentRoot, currentState.isDark);
     }
   }
 
