@@ -3,22 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>JSON Helper Workbench</title>
+    <title>JSON Helper</title>
     <link rel="stylesheet" href="../styles/json-viewer.css" />
     <link rel="stylesheet" href="./workbench.css" />
   </head>
   <body>
-    <main class="workbench-root">
+    <main class="workbench-root is-dark">
       <header class="jh-toolbar workbench-header">
         <div class="jh-brand workbench-brand">
           <span class="jh-brand-mark">{}</span>
           <div class="workbench-brand-text">
             <strong>JSON Helper</strong>
-            <span class="workbench-title">JSON 工作台</span>
           </div>
         </div>
 
-        <div class="workbench-controls" aria-label="工作台操作">
+        <div class="workbench-controls" aria-label="JSON 操作">
           <input
             id="searchInput"
             class="jh-search workbench-search"
@@ -53,6 +52,9 @@
             <button id="copyButton" class="jh-button" type="button" disabled>
               复制
             </button>
+            <button id="themeButton" class="jh-button" type="button">
+              主题
+            </button>
             <button id="clearButton" class="jh-button" type="button">
               清空
             </button>
@@ -64,7 +66,7 @@
         </div>
       </header>
 
-      <section class="workbench-page" aria-label="JSON 工作台">
+      <section class="workbench-page" aria-label="JSON Helper">
         <section class="workbench-surface" aria-label="JSON 输入和渲染">
           <textarea
             id="jsonInput"
