@@ -227,6 +227,33 @@
   font-size: 12px;
 }
 
+/* 可点击复制的 key / value */
+.jh-copyable {
+  cursor: pointer;
+}
+
+.jh-copyable:hover {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+/* 纯文字操作按钮（展开全文 / 收起） */
+.jh-text-action {
+  min-width: 0;
+  height: 24px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--jh-muted);
+  font-size: 12px;
+  padding: 0 6px;
+}
+
+.jh-text-action:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--jh-panel-strong) 70%, transparent);
+  color: var(--jh-accent);
+}
+
 .jh-decoded-panel {
   margin: 4px 24px 10px 66px;
   border: 1px solid var(--jh-line);

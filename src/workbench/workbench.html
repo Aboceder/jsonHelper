@@ -59,22 +59,29 @@
             </button>
           </div>
 
-          <button
-            id="toggleCollapseButton"
-            class="jh-button"
-            type="button"
+          <select
+            id="collapseSelect"
+            class="jh-button workbench-select"
+            aria-label="折叠层级"
+            title="按层级折叠"
             disabled
           >
-            折叠
-          </button>
+            <option value="">层级</option>
+            <option value="0">全部折叠</option>
+            <option value="1">展开 1 层</option>
+            <option value="2">展开 2 层</option>
+            <option value="3">展开 3 层</option>
+            <option value="4">展开 4 层</option>
+            <option value="all">展开全部</option>
+          </select>
           <button
             id="escapeButton"
             class="jh-button"
             type="button"
             aria-pressed="false"
-            title="解析字符串里的转义字符与嵌套 JSON"
+            title="自动解析输入里的转义字符与嵌套 JSON"
           >
-            转义
+            解析转义
           </button>
           <button id="copyButton" class="jh-button" type="button" disabled>
             复制

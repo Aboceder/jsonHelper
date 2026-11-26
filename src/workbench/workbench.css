@@ -120,7 +120,7 @@ input {
 }
 
 .workbench-status {
-  max-width: 230px;
+  max-width: 300px;
   color: var(--jh-muted);
   font-size: 11.5px;
   line-height: 1.3;
@@ -241,6 +241,12 @@ input {
 
 .workbench-group .jh-button + .jh-button {
   border-left: 1px solid var(--jh-line);
+}
+
+.workbench-actions .jh-button.workbench-select {
+  min-width: 76px;
+  padding: 0 4px;
+  cursor: pointer;
 }
 
 .workbench-actions .jh-button.is-icon {
