@@ -283,6 +283,7 @@
       budget: opts.budget,
       depth: (opts.depth || 0) + 1,
       enableInlineDecode: opts.enableInlineDecode,
+      onTreeGrow: opts.onTreeGrow,
     };
 
     if (childOpts.depth > MAX_DEPTH) {
@@ -343,6 +344,11 @@
         opts,
         index,
       );
+
+      // 新节点也要参与当前的搜索过滤 / 高亮。
+      if (opts.onTreeGrow) {
+        opts.onTreeGrow();
+      }
     });
     moreRow.appendChild(moreButton);
     container.appendChild(moreRow);
@@ -399,6 +405,11 @@
         className: "jh-token jh-token-number jh-copyable",
         text: String(value),
       });
+
+      var stamp = describeTimestamp(value);
+      if (stamp) {
+        token.title = "点击复制值\n" + stamp;
+      }
     } else if (typeof value === "boolean") {
       token = createElement("span", {
         className: "jh-token jh-token-boolean jh-copyable",
@@ -411,7 +422,9 @@
       });
     }
 
-    token.title = "点击复制值";
+    if (!token.title) {
+      token.title = "点击复制值";
+    }
     token.addEventListener("click", () => {
       if (isSelectingText()) {
         return;
@@ -455,6 +468,29 @@
     });
 
     row.append(token, toggle);
+  }
+
+  /** 10 位秒 / 13 位毫秒时间戳转成本地时间，其余数字返回空串。 */
+  function describeTimestamp(value) {
+    if (!Number.isInteger(value)) {
+      return "";
+    }
+
+    var seconds = 0;
+    if (value >= 1e9 && value < 4.2e9) {
+      seconds = value;
+    } else if (value >= 1e12 && value < 4.2e12) {
+      seconds = value / 1000;
+    } else {
+      return "";
+    }
+
+    var date = new Date(seconds * 1000);
+    if (Number.isNaN(date.getTime())) {
+      return "";
+    }
+
+    return date.toLocaleString() + "（时间戳）";
   }
 
   function formatDisplayString(value) {
@@ -1231,6 +1267,7 @@
     renderValue: renderValue,
     renderPrimitiveRow: renderPrimitiveRow,
     renderPrimitiveToken: renderPrimitiveToken,
+    describeTimestamp: describeTimestamp,
     formatDisplayString: formatDisplayString,
     appendKey: appendKey,
     createChildPath: createChildPath,
