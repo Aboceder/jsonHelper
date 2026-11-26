@@ -21,7 +21,7 @@
   var MAX_TOKEN_CHARS = 400;
   // 超长字符串不再做内联"解析"分析（trim + JSON.parse 代价太高）。
   var MAX_INLINE_DECODE_CHARS = 100000;
-  // 写进 data-search 的值最多保留这么长。
+  // 参与搜索的值最多保留这么长。
   var MAX_SEARCH_TEXT_CHARS = 2000;
 
   function createElement(tagName, options) {
@@ -179,12 +179,10 @@
     var kindLabel = isArray ? "数组" : "对象";
     var node = createElement("div", {
       className: "jh-node",
-      dataset: {
-        path: currentPath,
-        search: buildSearchText(key, currentPath, value),
-        kind: kindLabel,
-      },
+      dataset: { kind: kindLabel },
     });
+
+    registerSearchText(node, buildSearchText(key, currentPath, value));
 
     if (keys.length === 0) {
       node.dataset.empty = "1";
@@ -353,13 +351,8 @@
   function renderPrimitiveRow(value, key, path, isRoot, opts) {
     opts = opts || {};
     var currentPath = path || "$";
-    var row = createElement("div", {
-      className: "jh-row jh-row-leaf",
-      dataset: {
-        path: currentPath,
-        search: buildSearchText(key, currentPath, value),
-      },
-    });
+    var row = createElement("div", { className: "jh-row jh-row-leaf" });
+    registerSearchText(row, buildSearchText(key, currentPath, value));
 
     row.appendChild(createElement("span", { className: "jh-leaf-spacer" }));
     appendKey(row, key, isRoot, currentPath);
@@ -545,10 +538,77 @@
       : parentPath + "[" + JSON.stringify(childKey) + "]";
   }
 
+  // 搜索文本放 WeakMap，不写成 DOM 属性：一个属性就是一份字符串副本，
+  // 大 JSON 下等于把整份数据再存一遍。
+  var searchTexts = new WeakMap();
+  var highlightedText = new WeakMap();
+  var highlightedElements = new WeakMap();
+
+  function registerSearchText(element, text) {
+    searchTexts.set(element, text);
+  }
+
+  var SEARCHABLE_SELECTOR = ".jh-node, .jh-row-leaf";
+
+  function clearHighlight(root) {
+    var elements = highlightedElements.get(root);
+    if (!elements) {
+      return;
+    }
+
+    elements.forEach((element) => {
+      var original = highlightedText.get(element);
+      if (typeof original === "string") {
+        element.textContent = original;
+      }
+    });
+    highlightedElements.delete(root);
+  }
+
+  /** 把命中行里的 key / 值切开，用 <mark> 包住匹配片段。 */
+  function highlightRow(row, needle, bucket) {
+    var lower = needle.toLowerCase();
+
+    row.querySelectorAll(".jh-key, .jh-token").forEach((element) => {
+      var original = highlightedText.get(element);
+      if (typeof original !== "string") {
+        original = element.textContent;
+      }
+
+      var haystack = original.toLowerCase();
+      var index = haystack.indexOf(lower);
+      if (index === -1) {
+        return;
+      }
+
+      element.textContent = "";
+      var cursor = 0;
+      while (index !== -1) {
+        if (index > cursor) {
+          element.append(original.slice(cursor, index));
+        }
+
+        var mark = createElement("mark", { className: "jh-mark" });
+        mark.textContent = original.slice(index, index + needle.length);
+        element.appendChild(mark);
+
+        cursor = index + needle.length;
+        index = haystack.indexOf(lower, cursor);
+      }
+
+      if (cursor < original.length) {
+        element.append(original.slice(cursor));
+      }
+
+      highlightedText.set(element, original);
+      bucket.push(element);
+    });
+  }
+
   function buildSearchText(key, path, value) {
     var text = [key || "", path || "$"];
     if (value === null || typeof value !== "object") {
-      // 超长值只留开头，否则 data-search 属性会把整份数据再存一遍。
+      // 超长值只留开头，避免整个 base64 都进搜索表。
       text.push(String(value).slice(0, MAX_SEARCH_TEXT_CHARS));
     }
     return text.join(" ");
@@ -599,6 +659,7 @@
     var normalized = keyword.trim().toLowerCase();
 
     restoreSearchExpansion(root);
+    clearHighlight(root);
     root.querySelectorAll(".jh-match").forEach((node) => {
       node.classList.remove("jh-match");
     });
@@ -610,7 +671,7 @@
       return 0;
     }
 
-    var nodes = root.querySelectorAll("[data-search]");
+    var nodes = root.querySelectorAll(SEARCHABLE_SELECTOR);
     var keep = new Map();
     var openSubtree = new Map();
     var matchedNodes = [];
@@ -619,10 +680,10 @@
     // 1) 命中判定；命中节点的整棵子树都要显示，所以顺带算一次向下传播。
     nodes.forEach((node) => {
       var matched =
-        (node.dataset.search || "").toLowerCase().indexOf(normalized) !== -1;
+        (searchTexts.get(node) || "").toLowerCase().indexOf(normalized) !== -1;
       var parent =
         node.parentElement && node.parentElement.closest
-          ? node.parentElement.closest("[data-search]")
+          ? node.parentElement.closest(SEARCHABLE_SELECTOR)
           : null;
       var parentOpen = parent ? openSubtree.get(parent) === true : false;
       var open = matched || parentOpen;
@@ -649,7 +710,7 @@
         if (keep.get(ancestor)) {
           break;
         }
-        if (ancestor.hasAttribute("data-search")) {
+        if (ancestor.classList.contains("jh-node")) {
           keep.set(ancestor, true);
         }
         if (ancestor.classList.contains("is-collapsed")) {
@@ -668,6 +729,25 @@
       var visible = keep.get(node) === true || openSubtree.get(node) === true;
       node.classList.toggle("jh-hidden-by-search", !visible);
     });
+
+    // 4) 命中行内高亮（只处理可见的命中）
+    var needle = keyword.trim();
+    var bucket = [];
+    matchedNodes.forEach((node) => {
+      if (node.classList.contains("jh-hidden-by-search")) {
+        return;
+      }
+
+      var row = node.classList.contains("jh-row")
+        ? node
+        : node.firstElementChild;
+      if (row) {
+        highlightRow(row, needle, bucket);
+      }
+    });
+    if (bucket.length > 0) {
+      highlightedElements.set(root, bucket);
+    }
 
     if (expanded.length > 0) {
       searchExpansion.set(root, expanded);

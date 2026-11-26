@@ -291,6 +291,13 @@
   outline: 1px solid color-mix(in srgb, var(--jh-accent) 48%, transparent);
 }
 
+.jh-mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--jh-accent) 32%, transparent);
+  color: inherit;
+  padding: 0 1px;
+}
+
 .jh-hidden-by-search,
 .jh-hidden-by-search + .jh-decoded-panel {
   display: none;

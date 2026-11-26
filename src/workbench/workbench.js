@@ -24,7 +24,8 @@
 
   var state = {
     rawJson: "",
-    formattedJson: "",
+    data: null,
+    formattedJson: null,
     summary: "",
     isRawMode: false,
     // null = 全部展开；数字 = 只展开前 N 层（0 = 全部折叠）
@@ -69,7 +70,7 @@
   });
 
   copyButton.addEventListener("click", () => {
-    var text = state.isRawMode ? state.rawJson : state.formattedJson;
+    var text = state.isRawMode ? state.rawJson : getFormattedJson();
     var message = state.isRawMode ? "已复制原文" : "已复制 JSON";
 
     HTML.copyText(text).then((copied) => {
@@ -329,7 +330,8 @@
     mount.hidden = true;
     currentRoot = null;
     state.rawJson = "";
-    state.formattedJson = "";
+    state.data = null;
+    state.formattedJson = null;
     state.summary = "";
     state.isRawMode = false;
     state.collapseLevel = null;
@@ -458,8 +460,15 @@
 
     // 搜索会把命中分支展开，折叠状态以实际显示为准。
     state.collapseLevel = null;
+
+    // 分批渲染没展开的部分不参与搜索，说清楚，别让人以为真的没有。
+    var pending = currentRoot.querySelector(".jh-more")
+      ? "（未渲染部分未搜索）"
+      : "";
     setStatus(
-      matches > 0 ? "匹配 " + matches + " 处" : "没有匹配 \"" + keyword + "\"",
+      matches > 0
+        ? "匹配 " + matches + " 处" + pending
+        : "没有匹配 \"" + keyword + "\"" + pending,
       matches > 0 ? "ok" : "error",
     );
     syncControls();
@@ -500,6 +509,14 @@
     if (currentRoot) {
       HTML.applyTheme(currentRoot, state.isDark);
     }
+  }
+
+  function getFormattedJson() {
+    if (state.formattedJson === null) {
+      state.formattedJson = JSON.stringify(state.data, null, 2);
+    }
+
+    return state.formattedJson;
   }
 
   function formatCount(value) {
