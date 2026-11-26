@@ -31,12 +31,13 @@ body:has(.workbench-root.is-light) {
 }
 
 button,
-textarea {
+textarea,
+input {
   font: inherit;
 }
 
 .workbench-root {
-  /* header 不在 .jh-root 内, 这里补一份 --jh-* 变量, 确保顶栏与渲染区配色统一。 */
+  /* 顶栏与渲染区共用一套 --jh-* 变量，保证配色一致。 */
   --jh-bg: #282a36;
   --jh-panel: #21222c;
   --jh-panel-strong: #343746;
@@ -59,6 +60,7 @@ textarea {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
+  color-scheme: dark;
 }
 
 .workbench-root.is-light {
@@ -78,44 +80,53 @@ textarea {
   --jh-ok: #26733b;
   --jh-match: rgba(155, 111, 0, 0.16);
   --jh-shadow: 0 14px 36px rgba(53, 46, 35, 0.16);
+
+  color-scheme: light;
 }
 
-/* header 复用 json-viewer.css 的 .jh-toolbar 基础样式 */
+/* ------------------------------------------------------------------ *
+ *  顶栏
+ * ------------------------------------------------------------------ */
+
 .workbench-header {
-  position: static;
-  display: grid;
-  grid-template-columns: minmax(190px, auto) minmax(360px, 1fr) minmax(
-      132px,
-      auto
-    );
-  gap: 14px;
-  min-height: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--jh-line);
+  background: color-mix(in srgb, var(--jh-panel) 92%, transparent);
 }
 
 .workbench-brand {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
 .workbench-brand-text {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   min-width: 0;
-  gap: 2px;
 }
 
-.workbench-title {
-  color: var(--jh-muted);
-  font-size: 12px;
-  line-height: 1.2;
+.workbench-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .workbench-status {
-  min-width: 0;
-  max-width: 220px;
+  max-width: 230px;
   color: var(--jh-muted);
-  font-size: 13px;
-  text-align: right;
-  overflow-wrap: anywhere;
+  font-size: 11.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .workbench-status.is-error {
@@ -126,32 +137,164 @@ textarea {
   color: var(--jh-ok);
 }
 
-.workbench-controls {
-  display: grid;
-  grid-template-columns: minmax(220px, 340px) minmax(0, 1fr);
+.workbench-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 240px;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
+  min-width: 140px;
+  max-width: 460px;
+  height: 34px;
+  padding: 0 10px 0 32px;
+  border: 1px solid var(--jh-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--jh-bg) 88%, transparent);
+  transition: border-color 120ms ease;
 }
 
-.workbench-search {
+.workbench-search:focus-within {
+  border-color: var(--jh-accent);
+}
+
+.workbench-search:has(input:disabled) {
+  opacity: 0.6;
+}
+
+.workbench-search-icon {
+  position: absolute;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--jh-muted);
+  pointer-events: none;
+}
+
+.workbench-search input {
   width: 100%;
   min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--jh-text);
+  font-size: 13px;
+}
+
+.workbench-search input::placeholder {
+  color: color-mix(in srgb, var(--jh-muted) 80%, transparent);
 }
 
 .workbench-actions {
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
 }
 
-.workbench-actions button.is-primary {
-  border-color: color-mix(in srgb, var(--jh-accent) 68%, var(--jh-line));
-  background: color-mix(in srgb, var(--jh-accent) 18%, var(--jh-panel-strong));
+/* 次级操作去掉边框，只靠 hover / 选中态提亮，避免一排按钮压过内容 */
+.workbench-actions .jh-button {
+  height: 32px;
+  min-width: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--jh-muted);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
-.workbench-actions button[aria-pressed="true"] {
-  border-color: var(--jh-ok);
-  color: var(--jh-ok);
+.workbench-actions .jh-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--jh-panel-strong) 82%, transparent);
+  color: var(--jh-text);
 }
+
+.workbench-actions .jh-button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--jh-accent) 12%, transparent);
+  color: var(--jh-accent);
+}
+
+.workbench-actions .jh-button:disabled {
+  background: transparent;
+  color: var(--jh-muted);
+  opacity: 0.35;
+}
+
+.workbench-actions .jh-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--jh-accent) 70%, transparent);
+  outline-offset: 1px;
+}
+
+.workbench-group {
+  display: flex;
+  border: 1px solid var(--jh-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.workbench-group .jh-button {
+  min-width: 46px;
+  height: 30px;
+  border: 0;
+  border-radius: 0;
+}
+
+.workbench-group .jh-button + .jh-button {
+  border-left: 1px solid var(--jh-line);
+}
+
+.workbench-actions .jh-button.is-icon {
+  display: inline-grid;
+  min-width: 32px;
+  width: 32px;
+  padding: 0;
+  place-items: center;
+}
+
+.workbench-actions .jh-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.workbench-root.is-dark .jh-theme-moon {
+  display: none;
+}
+
+.workbench-root.is-light .jh-theme-sun {
+  display: none;
+}
+
+.workbench-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--jh-line);
+}
+
+.workbench-actions .jh-button.is-primary {
+  min-width: 58px;
+  border-color: transparent;
+  background: var(--jh-accent);
+  color: var(--jh-bg);
+  font-weight: 700;
+}
+
+.workbench-actions .jh-button.is-primary:hover:not(:disabled) {
+  background: var(--jh-accent);
+  color: var(--jh-bg);
+  filter: brightness(1.06);
+}
+
+.workbench-root.is-light
+  .workbench-actions
+  .jh-button.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--jh-accent) 88%, black);
+  filter: none;
+}
+
+/* ------------------------------------------------------------------ *
+ *  编辑 / 渲染区
+ * ------------------------------------------------------------------ */
 
 .workbench-page {
   display: block;
@@ -204,6 +347,7 @@ textarea {
 
 .viewer-mount .jh-root {
   min-height: 0;
+  background: transparent;
 }
 
 .workbench-result {
@@ -257,37 +401,33 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 980px) {
-  .workbench-header {
-    align-items: flex-start;
-    grid-template-columns: 1fr;
-  }
+/* ------------------------------------------------------------------ *
+ *  窄屏
+ * ------------------------------------------------------------------ */
 
-  .workbench-status {
+@media (max-width: 1020px) {
+  .workbench-search {
+    order: 3;
+    flex-basis: 100%;
     max-width: none;
-    text-align: left;
-  }
-
-  .workbench-controls {
-    width: 100%;
-    grid-template-columns: 1fr;
-  }
-
-  .workbench-actions {
-    justify-content: flex-start;
-  }
-
-  .viewer-mount {
-    min-height: 0;
   }
 }
 
 @media (max-width: 720px) {
+  .workbench-header {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .workbench-status {
+    max-width: 150px;
+  }
+
   .workbench-page {
     padding: 8px;
   }
 
-  .workbench-result {
-    height: 100%;
+  .viewer-mount {
+    min-height: 0;
   }
 }
