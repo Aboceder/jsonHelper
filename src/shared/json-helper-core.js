@@ -17,6 +17,12 @@
   var RENDER_CHUNK = 4000;
   // 渲染递归深度上限（V8 默认栈约 1 万帧，每层渲染占 2 帧左右）。
   var MAX_DEPTH = 400;
+  // 超过这个长度的字符串先截断显示，避免一个 base64 字段把整页撑爆。
+  var MAX_TOKEN_CHARS = 400;
+  // 超长字符串不再做内联"解析"分析（trim + JSON.parse 代价太高）。
+  var MAX_INLINE_DECODE_CHARS = 100000;
+  // 写进 data-search 的值最多保留这么长。
+  var MAX_SEARCH_TEXT_CHARS = 2000;
 
   function createElement(tagName, options) {
     var element = document.createElement(tagName);
@@ -153,8 +159,14 @@
    */
   function renderValue(value, key, path, isRoot, opts) {
     opts = opts || {};
+    var depth = opts.depth || 0;
+
     if (opts.budget) {
       opts.budget.remaining -= 1;
+      opts.budget.used += 1;
+      if (depth + 1 > opts.budget.maxDepth) {
+        opts.budget.maxDepth = depth + 1;
+      }
     }
 
     if (value === null || typeof value !== "object") {
@@ -164,7 +176,6 @@
     var isArray = Array.isArray(value);
     var keys = isArray ? value.map((_, index) => index) : Object.keys(value);
     var currentPath = path || "$";
-    var depth = opts.depth || 0;
     var kindLabel = isArray ? "数组" : "对象";
     var node = createElement("div", {
       className: "jh-node",
@@ -174,6 +185,10 @@
         kind: kindLabel,
       },
     });
+
+    if (keys.length === 0) {
+      node.dataset.empty = "1";
+    }
     node.setAttribute("role", "treeitem");
     node.setAttribute("aria-level", String(depth + 1));
 
@@ -190,7 +205,7 @@
     }
 
     row.appendChild(toggle);
-    appendKey(row, key, isRoot);
+    appendKey(row, key, isRoot, currentPath);
     row.append(
       createElement("span", {
         className: "jh-brace",
@@ -230,7 +245,11 @@
   }
 
   function createBudget(limit) {
-    return { remaining: limit || RENDER_CHUNK };
+    return {
+      remaining: limit || RENDER_CHUNK,
+      used: 0,
+      maxDepth: 0,
+    };
   }
 
   function setNodeCollapsed(node, collapsed) {
@@ -343,10 +362,19 @@
     });
 
     row.appendChild(createElement("span", { className: "jh-leaf-spacer" }));
-    appendKey(row, key, isRoot);
-    row.appendChild(renderPrimitiveToken(value));
+    appendKey(row, key, isRoot, currentPath);
 
-    if (opts.enableInlineDecode && typeof value === "string") {
+    if (typeof value === "string" && value.length > MAX_TOKEN_CHARS) {
+      appendTruncatedString(row, value);
+    } else {
+      row.appendChild(renderPrimitiveToken(value));
+    }
+
+    if (
+      opts.enableInlineDecode &&
+      typeof value === "string" &&
+      value.length <= MAX_INLINE_DECODE_CHARS
+    ) {
       var analysis = analyzeStringValue(value);
       if (analysis.hasResult) {
         var decodeButton = createButton(
@@ -365,49 +393,146 @@
   }
 
   function renderPrimitiveToken(value) {
+    var token;
+    var copyValue = value === null ? "null" : String(value);
+
     if (typeof value === "string") {
-      return createElement("span", {
-        className: "jh-token jh-token-string",
+      token = createElement("span", {
+        className: "jh-token jh-token-string jh-copyable",
         text: formatDisplayString(value),
       });
-    }
-
-    if (typeof value === "number") {
-      return createElement("span", {
-        className: "jh-token jh-token-number",
+    } else if (typeof value === "number") {
+      token = createElement("span", {
+        className: "jh-token jh-token-number jh-copyable",
         text: String(value),
+      });
+    } else if (typeof value === "boolean") {
+      token = createElement("span", {
+        className: "jh-token jh-token-boolean jh-copyable",
+        text: String(value),
+      });
+    } else {
+      token = createElement("span", {
+        className: "jh-token jh-token-null jh-copyable",
+        text: "null",
       });
     }
 
-    if (typeof value === "boolean") {
-      return createElement("span", {
-        className: "jh-token jh-token-boolean",
-        text: String(value),
-      });
-    }
-
-    return createElement("span", {
-      className: "jh-token jh-token-null",
-      text: "null",
+    token.title = "点击复制值";
+    token.addEventListener("click", () => {
+      if (isSelectingText()) {
+        return;
+      }
+      copyWithToast(token, copyValue, "已复制值 " + shorten(copyValue, 40));
     });
+
+    return token;
+  }
+
+  /** 超长字符串先显示前 MAX_TOKEN_CHARS 个字符，点击展开完整内容。 */
+  function appendTruncatedString(row, value) {
+    var expanded = false;
+    var token = createElement("span", {
+      className: "jh-token jh-token-string jh-copyable",
+      text: formatDisplayString(value.slice(0, MAX_TOKEN_CHARS)) + '…"',
+    });
+    token.title = "点击复制完整值";
+
+    var toggle = createButton(
+      "展开全文 (" + value.length + " 字符)",
+      "展开完整字符串",
+    );
+    toggle.className = "jh-inline-action jh-text-action";
+
+    token.addEventListener("click", () => {
+      if (isSelectingText()) {
+        return;
+      }
+      copyWithToast(token, value, "已复制完整值 (" + value.length + " 字符)");
+    });
+
+    toggle.addEventListener("click", () => {
+      expanded = !expanded;
+      token.textContent = expanded
+        ? formatDisplayString(value)
+        : formatDisplayString(value.slice(0, MAX_TOKEN_CHARS)) + '…"';
+      toggle.textContent = expanded
+        ? "收起"
+        : "展开全文 (" + value.length + " 字符)";
+    });
+
+    row.append(token, toggle);
   }
 
   function formatDisplayString(value) {
     return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
   }
 
-  function appendKey(row, key, isRoot) {
+  function appendKey(row, key, isRoot, path) {
+    var currentPath = path || "$";
+
     if (isRoot) {
-      row.appendChild(
-        createElement("span", { className: "jh-root-label", text: "$" }),
-      );
+      var rootLabel = createElement("span", {
+        className: "jh-root-label jh-copyable",
+        text: "$",
+        title: "点击复制 path",
+      });
+      attachPathCopy(rootLabel, currentPath);
+      row.appendChild(rootLabel);
       return;
     }
 
+    var keyLabel = createElement("span", {
+      className: "jh-key jh-copyable",
+      text: JSON.stringify(key),
+      title: "点击复制 path",
+    });
+    attachPathCopy(keyLabel, currentPath);
+
     row.append(
-      createElement("span", { className: "jh-key", text: JSON.stringify(key) }),
+      keyLabel,
       createElement("span", { className: "jh-colon", text: ": " }),
     );
+  }
+
+  function attachPathCopy(element, path) {
+    element.addEventListener("click", () => {
+      if (isSelectingText()) {
+        return;
+      }
+      copyWithToast(element, path, "已复制 " + shorten(path, 60));
+    });
+  }
+
+  // 用户正在划词选择时不要抢着复制，否则手动选中再复制的习惯会被打断。
+  function isSelectingText() {
+    if (!window.getSelection) {
+      return false;
+    }
+
+    var selection = window.getSelection();
+    return Boolean(selection && String(selection).trim());
+  }
+
+  function shorten(text, max) {
+    return text.length > max ? text.slice(0, max - 1) + "…" : text;
+  }
+
+  function copyWithToast(element, text, message) {
+    copyText(text)
+      .then((copied) => {
+        notify(element, copied ? message : "复制失败，请手动选择文本");
+      })
+      .catch(() => {
+        notify(element, "复制失败，请手动选择文本");
+      });
+  }
+
+  function notify(element, message) {
+    var host = element && element.closest ? element.closest(".jh-root") : null;
+    if (host) {
+      showToast(host, message);
+    }
   }
 
   function createChildPath(parentPath, childKey, parentIsArray) {
@@ -423,16 +548,30 @@
   function buildSearchText(key, path, value) {
     var text = [key || "", path || "$"];
     if (value === null || typeof value !== "object") {
-      text.push(String(value));
+      // 超长值只留开头，否则 data-search 属性会把整份数据再存一遍。
+      text.push(String(value).slice(0, MAX_SEARCH_TEXT_CHARS));
     }
     return text.join(" ");
   }
 
   function setCollapsed(root, shouldCollapse) {
+    // 用渲染时记下的 data-empty 判断，避免每个节点再查一遍子孙。
     root.querySelectorAll(".jh-node").forEach((node) => {
-      if (node.querySelector(".jh-toggle:not(.is-empty)")) {
+      if (!node.dataset.empty) {
         setNodeCollapsed(node, shouldCollapse);
       }
+    });
+  }
+
+  /** 只展开前 maxExpandedLevel 层，更深的节点折叠。level 0 = 全部折叠。 */
+  function collapseToDepth(root, maxExpandedLevel) {
+    root.querySelectorAll(".jh-node").forEach((node) => {
+      if (node.dataset.empty) {
+        return;
+      }
+
+      var level = Number(node.getAttribute("aria-level")) || 1;
+      setNodeCollapsed(node, level > maxExpandedLevel);
     });
   }
 
@@ -1017,6 +1156,7 @@
     createChildPath: createChildPath,
     buildSearchText: buildSearchText,
     setCollapsed: setCollapsed,
+    collapseToDepth: collapseToDepth,
     filterTree: filterTree,
     createBudget: createBudget,
     setNodeCollapsed: setNodeCollapsed,

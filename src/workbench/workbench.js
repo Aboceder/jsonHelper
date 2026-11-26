@@ -11,7 +11,7 @@
   var modeButton = document.getElementById("modeButton");
   var treeButton = document.getElementById("treeButton");
   var rawButton = document.getElementById("rawButton");
-  var collapseButton = document.getElementById("toggleCollapseButton");
+  var collapseSelect = document.getElementById("collapseSelect");
   var copyButton = document.getElementById("copyButton");
   var clearButton = document.getElementById("clearButton");
   var themeButton = document.getElementById("themeButton");
@@ -27,7 +27,8 @@
     formattedJson: "",
     summary: "",
     isRawMode: false,
-    isCollapsed: false,
+    // null = 全部展开；数字 = 只展开前 N 层（0 = 全部折叠）
+    collapseLevel: null,
     isEditing: true,
     isDark: true,
     shouldResolveEscapes: false,
@@ -99,13 +100,23 @@
     input.focus();
   });
 
-  collapseButton.addEventListener("click", () => {
-    if (!currentRoot) {
+  collapseSelect.addEventListener("change", () => {
+    var value = collapseSelect.value;
+    // 下拉是"执行一次"的命令，选完复位。
+    collapseSelect.value = "";
+
+    if (!currentRoot || !value) {
       return;
     }
 
-    state.isCollapsed = !state.isCollapsed;
-    HTML.setCollapsed(currentRoot, state.isCollapsed);
+    if (value === "all") {
+      state.collapseLevel = null;
+      HTML.setCollapsed(currentRoot, false);
+    } else {
+      state.collapseLevel = Number(value);
+      HTML.collapseToDepth(currentRoot, state.collapseLevel);
+    }
+
     syncControls();
   });
 
@@ -321,7 +332,7 @@
     state.formattedJson = "";
     state.summary = "";
     state.isRawMode = false;
-    state.isCollapsed = false;
+    state.collapseLevel = null;
     state.isEditing = true;
     input.hidden = false;
     syncControls();
@@ -358,10 +369,12 @@
 
     rawView.hidden = !state.isRawMode;
     treeView.hidden = state.isRawMode;
+
+    var budget = HTML.createBudget();
     treeView.appendChild(
       HTML.renderValue(data, "", "$", true, {
         enableInlineDecode: true,
-        budget: HTML.createBudget(),
+        budget: budget,
       }),
     );
 
@@ -370,13 +383,25 @@
     mount.appendChild(result);
     currentRoot = result;
 
-    if (state.isCollapsed) {
-      HTML.setCollapsed(result, true);
+    if (state.collapseLevel !== null) {
+      HTML.collapseToDepth(result, state.collapseLevel);
     }
 
     var elapsed = Math.max(1, Date.now() - startedAt);
+    var truncated = Boolean(
+      result.querySelector(".jh-more") || result.querySelector(".jh-note"),
+    );
     state.summary =
-      "已渲染 " + HTML.formatBytes(rawJson.length) + " · " + elapsed + " ms";
+      "已渲染 " +
+      HTML.formatBytes(rawJson.length) +
+      " · " +
+      formatCount(budget.used) +
+      (truncated ? "+" : "") +
+      " 节点 · 层级 " +
+      budget.maxDepth +
+      " · " +
+      elapsed +
+      " ms";
 
     syncControls();
     return state.summary;
@@ -432,7 +457,7 @@
     }
 
     // 搜索会把命中分支展开，折叠状态以实际显示为准。
-    state.isCollapsed = false;
+    state.collapseLevel = null;
     setStatus(
       matches > 0 ? "匹配 " + matches + " 处" : "没有匹配 \"" + keyword + "\"",
       matches > 0 ? "ok" : "error",
@@ -448,7 +473,7 @@
     treeButton.disabled = !viewing;
     rawButton.disabled = !viewing;
     copyButton.disabled = !viewing;
-    collapseButton.disabled = !viewing || state.isRawMode;
+    collapseSelect.disabled = !viewing || state.isRawMode;
 
     treeButton.setAttribute("aria-pressed", String(viewing && !state.isRawMode));
     rawButton.setAttribute("aria-pressed", String(viewing && state.isRawMode));
@@ -457,11 +482,6 @@
       "aria-pressed",
       String(state.shouldResolveEscapes),
     );
-
-    collapseButton.textContent = state.isCollapsed ? "展开" : "折叠";
-    collapseButton.title = state.isCollapsed
-      ? "展开全部节点"
-      : "折叠全部节点";
 
     modeButton.textContent = state.isEditing ? "渲染" : "编辑";
     modeButton.title = state.isEditing
@@ -480,6 +500,10 @@
     if (currentRoot) {
       HTML.applyTheme(currentRoot, state.isDark);
     }
+  }
+
+  function formatCount(value) {
+    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
   function setStatus(text, type) {
