@@ -1,10 +1,29 @@
 (() => {
   var FRAME_ID = "json-helper-frame";
   var HELPER_PAGE = "src/workbench/workbench.html";
+  var MIN_FRAGMENT_RATIO = 0.9;
+  // 超过这个长度不再扫全文找 JSON 片段，避免在大页面上做无意义的解析尝试。
+  var MAX_SCAN_LENGTH = 4 * 1024 * 1024;
+  // 正文总长超过这个值直接放弃自动接管（手动点图标仍可用）。
+  var MAX_AUTO_TEXT_LENGTH = 8 * 1024 * 1024;
+  // 单次扫描最多尝试多少个 { / [ 候选。
+  var MAX_CANDIDATES = 24;
+  // 括号扫描的总工作量上限（按正文长度的倍数），避免一堆不配对的括号把扫描拖成 O(n²)。
+  var MAX_SCAN_WORK = 8;
+  var MAX_ATTEMPTS = 6;
+  var REVEAL_TIMEOUT = 1200;
+  var HELPER_ORIGIN = chrome.runtime.getURL("").replace(/\/$/, "");
+  var EMBED_BACKGROUND = {
+    dark: "#282a36",
+    light: "#f6f3ec",
+  };
 
   if (window.top !== window.self || document.getElementById(FRAME_ID)) {
     return;
   }
+
+  var embedded = null;
+  var lastTextLength = -1;
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!message || message.type !== "json-helper-extract") {
@@ -12,34 +31,56 @@
     }
 
     sendResponse({
-      json: extractJsonFromPage(),
+      json: findJsonPayload(false),
       url: window.location.href,
     });
   });
 
-  embedHelperIfCurrentPageIsJson(0);
+  scheduleAutoEmbed(0);
 
-  function embedHelperIfCurrentPageIsJson(retryCount) {
+  function scheduleAutoEmbed(attempt) {
     if (document.getElementById(FRAME_ID)) {
       return;
     }
 
-    var pageText = readPlainPageText();
-    if (!pageText) {
-      if (retryCount < 5) {
-        window.setTimeout(() => {
-          embedHelperIfCurrentPageIsJson(retryCount + 1);
-        }, 120);
+    window.setTimeout(() => {
+      if (document.getElementById(FRAME_ID)) {
+        return;
       }
-      return;
-    }
 
-    var rawJson = pageText.trim();
-    if (!looksLikeJson(rawJson)) {
-      return;
-    }
+      // 先用便宜的 textContent 长度判断：
+      // 内容没变就不必再花一次 innerText（它会强制布局），直接停止重试。
+      var textLength = document.body
+        ? String(document.body.textContent || "").length
+        : 0;
 
-    embedHelper(rawJson);
+      if (attempt > 0 && textLength === lastTextLength) {
+        return;
+      }
+
+      if (textLength > MAX_AUTO_TEXT_LENGTH) {
+        return;
+      }
+
+      lastTextLength = textLength;
+
+      var rawJson = findJsonPayload(true);
+      if (rawJson) {
+        embedHelper(rawJson);
+        return;
+      }
+
+      if (attempt >= MAX_ATTEMPTS) {
+        return;
+      }
+
+      // 页面加载完成后再等两轮就放弃，避免在普通网页上反复空转扫全文。
+      if (document.readyState === "complete" && attempt >= 2) {
+        return;
+      }
+
+      scheduleAutoEmbed(attempt + 1);
+    }, attempt === 0 ? 0 : 200);
   }
 
   function embedHelper(rawJson) {
@@ -51,172 +92,241 @@
     iframe.id = FRAME_ID;
     iframe.src = chrome.runtime.getURL(HELPER_PAGE);
     iframe.setAttribute("title", "JSON Helper");
+    // 先隐藏，等 workbench 报出当前主题再显示，避免深浅色底闪一下。
     iframe.style.cssText =
-      "position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;z-index:2147483647;background:#282a36;";
+      "position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;z-index:2147483646;background:#282a36;opacity:0;pointer-events:none;transition:opacity 120ms ease;";
 
-    document.documentElement.style.overflow = "hidden";
-    if (document.body) {
-      document.body.style.overflow = "hidden";
-      document.body.appendChild(iframe);
-    } else {
-      document.documentElement.appendChild(iframe);
-    }
+    (document.body || document.documentElement).appendChild(iframe);
 
-    window.addEventListener("message", (event) => {
-      if (event.source !== iframe.contentWindow) {
+    var helperWindow = iframe.contentWindow;
+    var revealed = false;
+    var reveal = (background) => {
+      if (revealed) {
         return;
       }
 
-      if (!event.data || event.data.type !== "json-helper-ready") {
+      revealed = true;
+      if (background) {
+        iframe.style.background = background;
+      }
+      iframe.style.opacity = "1";
+      iframe.style.pointerEvents = "auto";
+    };
+
+    var onMessage = (event) => {
+      if (event.source !== helperWindow) {
         return;
       }
 
-      iframe.contentWindow.postMessage(
-        {
-          type: "json-helper-init",
-          text: rawJson,
-          sourceUrl: window.location.href,
-        },
-        event.origin,
-      );
-    });
+      var data = event.data;
+      if (!data || typeof data.type !== "string") {
+        return;
+      }
+
+      if (data.type === "json-helper-ready") {
+        reveal(EMBED_BACKGROUND[data.theme] || EMBED_BACKGROUND.dark);
+        helperWindow.postMessage(
+          {
+            type: "json-helper-init",
+            text: rawJson,
+            sourceUrl: window.location.href,
+          },
+          HELPER_ORIGIN,
+        );
+        return;
+      }
+
+      if (data.type === "json-helper-exit") {
+        removeHelper();
+      }
+    };
+
+    embedded = {
+      iframe: iframe,
+      onMessage: onMessage,
+      revealTimer: window.setTimeout(reveal, REVEAL_TIMEOUT),
+    };
+
+    window.addEventListener("message", onMessage);
+    // 焦点在页面本身而不是 iframe 里时，Esc 仍然可以退出（iframe 内的 Esc 由 workbench 转发）。
+    document.addEventListener("keydown", handleExitKey);
   }
 
-  function extractJsonFromPage() {
-    var pageText = readPlainPageText();
-    if (!pageText) {
-      return "";
+  function handleExitKey(event) {
+    if (event.key === "Escape") {
+      removeHelper();
     }
-
-    var rawJson = pageText.trim();
-    return looksLikeJson(rawJson) ? rawJson : "";
   }
 
-  function looksLikeJson(text) {
-    if (!text || text.length < 2) {
-      return false;
+  function removeHelper() {
+    if (!embedded) {
+      return;
     }
 
-    var first = text[0];
-    var last = text[text.length - 1];
-    if (!((first === "{" && last === "}") || (first === "[" && last === "]"))) {
-      return false;
-    }
+    var iframe = embedded.iframe;
+    window.removeEventListener("message", embedded.onMessage);
+    document.removeEventListener("keydown", handleExitKey);
+    window.clearTimeout(embedded.revealTimer);
+    embedded = null;
 
-    var index = 1;
-    while (index < text.length - 1 && isJsonWhitespace(text[index])) {
-      index += 1;
+    if (iframe && iframe.parentNode) {
+      iframe.remove();
     }
-    if (index >= text.length - 1) {
-      return true;
-    }
-
-    var next = text[index];
-    if (first === "{") {
-      return next === '"' || next === "}";
-    }
-
-    return (
-      next === '"' ||
-      next === "{" ||
-      next === "[" ||
-      next === "-" ||
-      next === "t" ||
-      next === "f" ||
-      next === "n" ||
-      next === "]" ||
-      (next >= "0" && next <= "9")
-    );
   }
 
-  function isJsonWhitespace(char) {
-    return char === " " || char === "\n" || char === "\r" || char === "\t";
-  }
-
-  function readPlainPageText() {
+  // strict 为 true 时用于自动接管：只接受整页可见文本就是 JSON，
+  // 或 JSON 片段几乎占满全文；宽松模式用于用户主动点击图标时提取。
+  function findJsonPayload(strict) {
     if (!document.body) {
       return "";
     }
 
-    var helperSource = document.getElementById("json-helper-source");
-    if (helperSource) {
-      return String(
-        helperSource.innerText || helperSource.textContent || "",
-      ).trim();
-    }
-
-    var contentType = String(document.contentType || "").toLowerCase();
-    var isJsonResponse = contentType.indexOf("json") !== -1;
-    var text = "";
-
-    if (isJsonResponse) {
-      text =
-        readSinglePlainTextContainer() ||
-        document.body.innerText ||
-        document.body.textContent ||
-        "";
-      return extractJsonFromText(text);
-    }
-
-    text = readSinglePlainTextContainer();
-    if (text) {
-      text = String(text || "").trim();
-      return looksLikeJson(text) ? text : "";
-    }
-
-    text = readSparsePlainJsonDocument();
-    return extractJsonFromText(text);
-  }
-
-  function readSparsePlainJsonDocument() {
-    var children = Array.prototype.filter.call(
-      document.body.children,
-      (child) =>
-        !child.hidden &&
-        child.tagName !== "SCRIPT" &&
-        child.tagName !== "STYLE" &&
-        child.id !== FRAME_ID,
-    );
-
-    if (children.length > 3) {
+    var visibleText = readVisibleText();
+    if (!visibleText) {
       return "";
     }
 
-    var text = String(
-      document.body.innerText || document.body.textContent || "",
-    ).trim();
-    var firstObject = text.indexOf("{");
-    var firstArray = text.indexOf("[");
-    var firstJsonIndex =
-      firstObject === -1
-        ? firstArray
-        : firstArray === -1
-          ? firstObject
-          : Math.min(firstObject, firstArray);
+    var whole = parseJsonCandidate(visibleText);
+    if (whole) {
+      return whole;
+    }
 
-    if (firstJsonIndex === -1 || firstJsonIndex > 80) {
+    if (visibleText.length > MAX_SCAN_LENGTH) {
       return "";
     }
 
-    return text;
-  }
-
-  function extractJsonFromText(text) {
-    text = String(text || "").trim();
-    if (looksLikeJson(text)) {
-      return text;
+    var fragment = findJsonFragmentPayload(visibleText, strict);
+    if (!fragment) {
+      return "";
     }
 
-    for (var index = 0; index < text.length; index += 1) {
-      if (text[index] === "{" || text[index] === "[") {
-        var candidate = readBalancedJson(text, index);
-        if (candidate) {
-          return candidate;
+    if (strict && fragment.length / visibleText.length < MIN_FRAGMENT_RATIO) {
+      return "";
+    }
+
+    return fragment;
+  }
+
+  /**
+   * 遍历正文里的 { / [ 候选，返回解析成功且（宽松模式下）最长的片段。
+   * 旧的实现只看第一个候选，页面里前置一个 {name} 之类的占位就再也接管不了。
+   */
+  function findJsonFragmentPayload(text, strict) {
+    var best = "";
+    var cursor = 0;
+    var tried = 0;
+    var scanned = 0;
+    var workLimit = text.length * MAX_SCAN_WORK;
+
+    while (
+      cursor < text.length &&
+      tried < MAX_CANDIDATES &&
+      scanned <= workLimit
+    ) {
+      var start = indexOfJsonOpener(text, cursor);
+      if (start === -1) {
+        break;
+      }
+
+      tried += 1;
+      var fragment = readBalancedJson(text, start);
+      scanned += fragment ? fragment.length : text.length - start;
+
+      if (!fragment) {
+        cursor = start + 1;
+        continue;
+      }
+
+      cursor = start + fragment.length;
+
+      if (!parseJsonCandidate(fragment)) {
+        continue;
+      }
+
+      if (strict) {
+        if (fragment.length / text.length >= MIN_FRAGMENT_RATIO) {
+          return fragment;
         }
+        continue;
+      }
+
+      if (fragment.length > best.length) {
+        best = fragment;
       }
     }
 
-    return "";
+    return best;
+  }
+
+  function indexOfJsonOpener(text, from) {
+    var objectStart = text.indexOf("{", from);
+    var arrayStart = text.indexOf("[", from);
+
+    if (objectStart === -1) {
+      return arrayStart;
+    }
+    if (arrayStart === -1) {
+      return objectStart;
+    }
+
+    return Math.min(objectStart, arrayStart);
+  }
+
+  function readVisibleText() {
+    if (!document.body) {
+      return "";
+    }
+
+    var innerText = String(document.body.innerText || "").trim();
+    if (innerText) {
+      return innerText;
+    }
+
+    return readTextWithoutScripts();
+  }
+
+  // innerText 在页面未布局时可能为空,此时用剔除脚本后的 textContent 兜底,
+  // 避免把 <script> 里的 JS 源码当成可见文本。
+  function readTextWithoutScripts() {
+    var clone = document.body.cloneNode(true);
+    var removable = clone.querySelectorAll("script, style, noscript, template");
+    for (var index = 0; index < removable.length; index += 1) {
+      removable[index].remove();
+    }
+
+    return String(clone.textContent || "").trim();
+  }
+
+  function parseJsonCandidate(text) {
+    var trimmed = String(text || "").trim();
+    if (trimmed.length < 2) {
+      return "";
+    }
+
+    var first = trimmed[0];
+    if (first !== "{" && first !== "[") {
+      return "";
+    }
+
+    var data = null;
+    try {
+      data = JSON.parse(trimmed);
+    } catch (error) {
+      return "";
+    }
+
+    if (!data || typeof data !== "object") {
+      return "";
+    }
+
+    var isEmpty = Array.isArray(data)
+      ? data.length === 0
+      : Object.keys(data).length === 0;
+    if (isEmpty) {
+      return "";
+    }
+
+    return trimmed;
   }
 
   function readBalancedJson(text, startIndex) {
@@ -257,27 +367,6 @@
           return text.slice(startIndex, index + 1).trim();
         }
       }
-    }
-
-    return "";
-  }
-
-  function readSinglePlainTextContainer() {
-    var children = Array.prototype.filter.call(
-      document.body.children,
-      (child) =>
-        !child.hidden &&
-        child.tagName !== "SCRIPT" &&
-        child.tagName !== "STYLE" &&
-        child.id !== FRAME_ID,
-    );
-
-    if (children.length === 0) {
-      return document.body.textContent || "";
-    }
-
-    if (children.length === 1 && children[0].tagName === "PRE") {
-      return children[0].innerText || children[0].textContent || "";
     }
 
     return "";

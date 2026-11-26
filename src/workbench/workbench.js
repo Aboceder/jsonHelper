@@ -1,50 +1,65 @@
 (() => {
   var HTML = window.JSONHelper;
+  var SEARCH_DELAY = 120;
 
+  var root = document.querySelector(".workbench-root");
   var input = document.getElementById("jsonInput");
   var mount = document.getElementById("viewerMount");
   var statusText = document.getElementById("statusText");
   var searchInput = document.getElementById("searchInput");
   var escapeButton = document.getElementById("escapeButton");
   var modeButton = document.getElementById("modeButton");
-  var toggleCollapseButton = document.getElementById("toggleCollapseButton");
+  var treeButton = document.getElementById("treeButton");
   var rawButton = document.getElementById("rawButton");
+  var collapseButton = document.getElementById("toggleCollapseButton");
   var copyButton = document.getElementById("copyButton");
+  var clearButton = document.getElementById("clearButton");
   var themeButton = document.getElementById("themeButton");
-  var workbenchRoot = document.querySelector(".workbench-root");
-  var ESCAPE_SETTING_KEY = "jsonHelperResolveEscapes";
-  var PENDING_JSON_KEY = "jsonHelperPending";
-  var debounceTimer = 0;
+  var exitButton = document.getElementById("exitButton");
+
+  var isEmbedded = window.parent !== window;
   var currentRoot = null;
-  var currentState = {
+  var debounceTimer = 0;
+  var searchTimer = 0;
+
+  var state = {
     rawJson: "",
-    data: null,
     formattedJson: "",
+    summary: "",
     isRawMode: false,
     isCollapsed: false,
     isEditing: true,
-    isDark: HTML.readStoredTheme() !== "light",
-    shouldResolveEscapes: readStoredBoolean(ESCAPE_SETTING_KEY),
+    isDark: true,
+    shouldResolveEscapes: false,
   };
 
-  applyWorkbenchTheme();
-  HTML.loadStoredTheme((theme) => {
-    currentState.isDark = theme !== "light";
-    applyWorkbenchTheme();
-  });
+  var settings = HTML.readStoredSettings();
+  state.isDark = settings.theme !== "light";
+  state.shouldResolveEscapes = settings.resolveEscapes;
+  applyTheme();
+
+  treeButton.addEventListener("click", () => setRawMode(false));
+  rawButton.addEventListener("click", () => setRawMode(true));
 
   escapeButton.addEventListener("click", () => {
-    currentState.shouldResolveEscapes = !currentState.shouldResolveEscapes;
-    writeStoredBoolean(ESCAPE_SETTING_KEY, currentState.shouldResolveEscapes);
-    syncWorkbenchControls();
+    state.shouldResolveEscapes = !state.shouldResolveEscapes;
+    HTML.writeStoredSettings({ resolveEscapes: state.shouldResolveEscapes });
+    syncControls();
+
+    // 已经在看渲染结果就地重渲染，避免"开关打开了但界面没变化"的困惑。
+    if (!state.isEditing && input.value.trim()) {
+      renderFromInput();
+      return;
+    }
+
     setStatus(
-      currentState.shouldResolveEscapes ? "转义解析已开启" : "转义解析已关闭",
+      state.shouldResolveEscapes ? "转义解析已开启" : "转义解析已关闭",
       "ok",
     );
   });
 
   modeButton.addEventListener("click", () => {
-    if (currentState.isEditing) {
+    if (state.isEditing) {
       renderFromInput();
       return;
     }
@@ -53,27 +68,30 @@
   });
 
   copyButton.addEventListener("click", () => {
-    var text = currentState.isRawMode
-      ? currentState.rawJson
-      : currentState.formattedJson;
-    var message = currentState.isRawMode ? "已复制原文" : "已复制 JSON";
+    var text = state.isRawMode ? state.rawJson : state.formattedJson;
+    var message = state.isRawMode ? "已复制原文" : "已复制 JSON";
+
     HTML.copyText(text).then((copied) => {
-      if (copied) {
-        setStatus(message, "ok");
-        if (currentRoot) {
-          HTML.showToast(currentRoot, message);
-        }
+      if (!copied) {
+        setStatus("复制失败，请手动选择文本", "error");
+        return;
+      }
+
+      setStatus(message, "ok");
+      if (currentRoot) {
+        HTML.showToast(currentRoot, message);
       }
     });
   });
 
   themeButton.addEventListener("click", () => {
-    currentState.isDark = !currentState.isDark;
-    applyWorkbenchTheme();
-    HTML.writeStoredTheme(currentState.isDark ? "dark" : "light");
+    state.isDark = !state.isDark;
+    applyTheme();
+    HTML.writeStoredSettings({ theme: state.isDark ? "dark" : "light" });
+    syncControls();
   });
 
-  document.getElementById("clearButton").addEventListener("click", () => {
+  clearButton.addEventListener("click", () => {
     input.value = "";
     searchInput.value = "";
     renderEmptyState();
@@ -81,56 +99,94 @@
     input.focus();
   });
 
-  toggleCollapseButton.addEventListener("click", () => {
+  collapseButton.addEventListener("click", () => {
     if (!currentRoot) {
       return;
     }
 
-    currentState.isCollapsed = !currentState.isCollapsed;
-    HTML.setCollapsed(currentRoot, currentState.isCollapsed);
-    syncWorkbenchControls();
-  });
-
-  rawButton.addEventListener("click", () => {
-    if (!currentRoot) {
-      return;
-    }
-
-    currentState.isRawMode = !currentState.isRawMode;
-    syncViewMode();
-    syncWorkbenchControls();
+    state.isCollapsed = !state.isCollapsed;
+    HTML.setCollapsed(currentRoot, state.isCollapsed);
+    syncControls();
   });
 
   searchInput.addEventListener("input", () => {
-    if (currentRoot) {
-      HTML.filterTree(currentRoot, searchInput.value);
-    }
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(runSearch, SEARCH_DELAY);
   });
 
   input.addEventListener("input", () => {
     window.clearTimeout(debounceTimer);
+
     if (!input.value.trim()) {
       debounceTimer = window.setTimeout(() => {
         renderEmptyState();
         setStatus("等待输入");
-      }, 120);
+      }, SEARCH_DELAY);
       return;
     }
 
-    showEditor();
-    setStatus("编辑中");
+    if (!state.isEditing) {
+      showEditor();
+    }
+    setStatus("编辑中 · ⌘/Ctrl + Enter 渲染");
   });
 
   document.addEventListener("keydown", (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+    if (event.key === "Escape") {
+      if (searchInput.value) {
+        searchInput.value = "";
+        runSearch();
+        return;
+      }
+
+      if (isEmbedded) {
+        requestExit();
+      }
+      return;
+    }
+
+    if (!(event.metaKey || event.ctrlKey)) {
+      return;
+    }
+
+    if (event.key === "Enter") {
       event.preventDefault();
       renderFromInput();
+      return;
+    }
+
+    if (
+      (event.key === "f" || event.key === "F") &&
+      currentRoot &&
+      !state.isEditing &&
+      !state.isRawMode
+    ) {
+      event.preventDefault();
+      searchInput.focus();
+      searchInput.select();
     }
   });
 
+  if (isEmbedded) {
+    exitButton.hidden = false;
+    exitButton.addEventListener("click", requestExit);
+  }
+
+  syncControls();
   renderEmptyState();
   loadInitialJson();
-  input.focus();
+
+  if (!isEmbedded) {
+    input.focus();
+  }
+
+  function requestExit() {
+    if (!isEmbedded) {
+      return;
+    }
+
+    window.parent.postMessage({ type: "json-helper-exit" }, "*");
+  }
 
   function renderFromInput() {
     var rawText = input.value.trim();
@@ -142,8 +198,7 @@
 
     try {
       var data = parseInputData(rawText);
-      renderJsonDocument(rawText, data);
-      setStatus("已渲染 " + HTML.formatBytes(rawText.length), "ok");
+      applyRenderStatus("", renderJsonDocument(rawText, data));
     } catch (error) {
       showEditor();
       setStatus(error.message || "不是合法 JSON", "error");
@@ -151,19 +206,19 @@
   }
 
   function prepareInputForRender(rawText) {
-    return currentState.shouldResolveEscapes
+    return state.shouldResolveEscapes
       ? HTML.parseEscapedInput(rawText)
       : rawText;
   }
 
   function parseInputData(rawText) {
-    // 约定:解析失败时抛出,由调用方(renderFromInput / loadInitialJson)try/catch。
+    // 约定:解析失败时抛出,由调用方(renderFromInput / renderImportedJson)try/catch。
     // pi-lens-ignore: unchecked-throwing-call-js
     return JSON.parse(prepareInputForRender(rawText));
   }
 
   function loadInitialJson() {
-    if (window.parent !== window) {
+    if (isEmbedded) {
       listenForEmbeddedJson();
       return;
     }
@@ -177,6 +232,7 @@
           );
           return;
         }
+
         return renderClipboardJsonOnOpen();
       })
       .catch(() => {
@@ -186,16 +242,22 @@
 
   function listenForEmbeddedJson() {
     window.addEventListener("message", (event) => {
-      if (!event.data || event.data.type !== "json-helper-init") {
+      var data = event.data;
+      if (!data || data.type !== "json-helper-init") {
         return;
       }
 
       renderImportedJson(
-        event.data.text,
-        event.data.sourceUrl ? "已从当前页面渲染 " : "已渲染 ",
+        data.text,
+        data.sourceUrl ? "已从当前页面渲染 " : "已渲染 ",
       );
     });
-    window.parent.postMessage({ type: "json-helper-ready" }, "*");
+
+    // 告知父页面当前主题，由它决定 iframe 的底色后再显示，避免闪一下。
+    window.parent.postMessage(
+      { type: "json-helper-ready", theme: state.isDark ? "dark" : "light" },
+      "*",
+    );
   }
 
   function readPendingJson() {
@@ -204,18 +266,14 @@
     }
 
     return new Promise((resolve) => {
-      chrome.storage.session.get(PENDING_JSON_KEY, (result) => {
+      chrome.storage.session.get("jsonHelperPending", (result) => {
         if (chrome.runtime && chrome.runtime.lastError) {
           resolve(null);
           return;
         }
 
-        var pending = result && result[PENDING_JSON_KEY];
-        chrome.storage.session.remove(PENDING_JSON_KEY, () => {
-          if (chrome.runtime && chrome.runtime.lastError) {
-            resolve(pending || null);
-            return;
-          }
+        var pending = result && result.jsonHelperPending;
+        chrome.storage.session.remove("jsonHelperPending", () => {
           resolve(pending || null);
         });
       });
@@ -231,8 +289,7 @@
     input.value = text;
     try {
       var data = parseInputData(text);
-      renderJsonDocument(text, data);
-      setStatus(statusPrefix + HTML.formatBytes(text.length), "ok");
+      applyRenderStatus(statusPrefix, renderJsonDocument(text, data));
       return true;
     } catch (error) {
       showEditor();
@@ -260,31 +317,33 @@
     mount.textContent = "";
     mount.hidden = true;
     currentRoot = null;
-    currentState.rawJson = "";
-    currentState.data = null;
-    currentState.formattedJson = "";
-    currentState.isRawMode = false;
-    currentState.isCollapsed = false;
-    currentState.isEditing = true;
+    state.rawJson = "";
+    state.formattedJson = "";
+    state.summary = "";
+    state.isRawMode = false;
+    state.isCollapsed = false;
+    state.isEditing = true;
     input.hidden = false;
-    syncWorkbenchControls();
+    syncControls();
   }
 
   function renderJsonDocument(rawJson, data) {
+    var startedAt = Date.now();
+
     mount.textContent = "";
     mount.hidden = false;
     input.hidden = true;
 
-    currentState.rawJson = rawJson;
-    currentState.data = data;
-    currentState.formattedJson = JSON.stringify(data, null, 2);
-    currentState.isEditing = false;
+    state.rawJson = rawJson;
+    state.formattedJson = JSON.stringify(data, null, 2);
+    state.isEditing = false;
 
-    var root = HTML.createElement("main", {
+    var result = HTML.createElement("main", {
       className: "workbench-result jh-root",
     });
-    HTML.applyTheme(root, currentState.isDark);
-    var viewerShell = HTML.createElement("section", {
+    HTML.applyTheme(result, state.isDark);
+
+    var body = HTML.createElement("section", {
       className: "workbench-result-body",
     });
     var treeView = HTML.createElement("div", {
@@ -294,109 +353,138 @@
     });
     var rawView = HTML.createElement("pre", {
       className: "workbench-raw-view jh-raw-view",
-      text: currentState.rawJson,
+      text: rawJson,
     });
 
-    rawView.hidden = !currentState.isRawMode;
-    treeView.hidden = currentState.isRawMode;
+    rawView.hidden = !state.isRawMode;
+    treeView.hidden = state.isRawMode;
     treeView.appendChild(
-      HTML.renderValue(data, "", "", true, { enableInlineDecode: true }),
+      HTML.renderValue(data, "", "$", true, {
+        enableInlineDecode: true,
+        budget: HTML.createBudget(),
+      }),
     );
-    viewerShell.append(treeView, rawView);
-    root.append(viewerShell, HTML.createToast());
-    mount.appendChild(root);
-    currentRoot = root;
 
-    if (currentState.isCollapsed) {
-      HTML.setCollapsed(root, true);
+    body.append(treeView, rawView);
+    result.append(body, HTML.createToast());
+    mount.appendChild(result);
+    currentRoot = result;
+
+    if (state.isCollapsed) {
+      HTML.setCollapsed(result, true);
     }
 
-    if (searchInput.value) {
-      HTML.filterTree(root, searchInput.value);
+    var elapsed = Math.max(1, Date.now() - startedAt);
+    state.summary =
+      "已渲染 " + HTML.formatBytes(rawJson.length) + " · " + elapsed + " ms";
+
+    syncControls();
+    return state.summary;
+  }
+
+  // 渲染结束后统一更新状态：有搜索词时以过滤结果为准。
+  function applyRenderStatus(prefix, summary) {
+    if (searchInput.value.trim()) {
+      runSearch();
+      return;
     }
 
-    syncWorkbenchControls();
+    setStatus(prefix + summary, "ok");
   }
 
   function showEditor() {
-    currentState.isEditing = true;
+    state.isEditing = true;
     input.hidden = false;
     mount.hidden = true;
-    syncWorkbenchControls();
+    syncControls();
     input.focus();
   }
 
-  function syncViewMode() {
+  function setRawMode(next) {
+    if (!currentRoot || state.isRawMode === next) {
+      return;
+    }
+
+    state.isRawMode = next;
+    var treeView = currentRoot.querySelector(".jh-tree-view");
+    var rawView = currentRoot.querySelector(".jh-raw-view");
+    if (treeView) {
+      treeView.hidden = next;
+    }
+    if (rawView) {
+      rawView.hidden = !next;
+    }
+
+    syncControls();
+  }
+
+  function runSearch() {
     if (!currentRoot) {
       return;
     }
 
-    var treeView = currentRoot.querySelector(".jh-tree-view");
-    var rawView = currentRoot.querySelector(".jh-raw-view");
-    if (treeView && rawView) {
-      treeView.hidden = currentState.isRawMode;
-      rawView.hidden = !currentState.isRawMode;
+    var keyword = searchInput.value;
+    var matches = HTML.filterTree(currentRoot, keyword);
+
+    if (!keyword.trim()) {
+      setStatus(state.summary, "ok");
+      return;
     }
+
+    // 搜索会把命中分支展开，折叠状态以实际显示为准。
+    state.isCollapsed = false;
+    setStatus(
+      matches > 0 ? "匹配 " + matches + " 处" : "没有匹配 \"" + keyword + "\"",
+      matches > 0 ? "ok" : "error",
+    );
+    syncControls();
   }
 
-  function syncWorkbenchControls() {
-    var hasRenderedJson = Boolean(currentRoot && currentState.formattedJson);
-    var hasVisibleResult = hasRenderedJson && !currentState.isEditing;
+  function syncControls() {
+    var viewing = Boolean(currentRoot) && !state.isEditing;
+    var canSearch = viewing && !state.isRawMode;
 
-    searchInput.disabled = !hasVisibleResult;
-    toggleCollapseButton.disabled = !hasVisibleResult;
-    rawButton.disabled = !hasVisibleResult;
-    copyButton.disabled = !hasVisibleResult;
+    searchInput.disabled = !canSearch;
+    treeButton.disabled = !viewing;
+    rawButton.disabled = !viewing;
+    copyButton.disabled = !viewing;
+    collapseButton.disabled = !viewing || state.isRawMode;
 
-    escapeButton.classList.toggle(
-      "is-active",
-      currentState.shouldResolveEscapes,
-    );
+    treeButton.setAttribute("aria-pressed", String(viewing && !state.isRawMode));
+    rawButton.setAttribute("aria-pressed", String(viewing && state.isRawMode));
+
     escapeButton.setAttribute(
       "aria-pressed",
-      String(currentState.shouldResolveEscapes),
+      String(state.shouldResolveEscapes),
     );
-    modeButton.textContent = currentState.isEditing ? "渲染" : "编辑";
-    modeButton.title = currentState.isEditing
-      ? "渲染当前输入,快捷键 Command+Enter"
-      : "返回编辑 JSON";
-    toggleCollapseButton.textContent = currentState.isCollapsed
-      ? "展开"
-      : "折叠";
-    toggleCollapseButton.title = currentState.isCollapsed
+
+    collapseButton.textContent = state.isCollapsed ? "展开" : "折叠";
+    collapseButton.title = state.isCollapsed
       ? "展开全部节点"
       : "折叠全部节点";
-    rawButton.classList.toggle(
-      "is-active",
-      hasVisibleResult && currentState.isRawMode,
-    );
+
+    modeButton.textContent = state.isEditing ? "渲染" : "编辑";
+    modeButton.title = state.isEditing
+      ? "渲染当前输入（⌘/Ctrl + Enter）"
+      : "回到编辑";
+
+    themeButton.title = state.isDark ? "切换到浅色主题" : "切换到深色主题";
+    themeButton.setAttribute("aria-label", themeButton.title);
+
+    clearButton.disabled = !input.value && !currentRoot;
   }
 
-  function readStoredBoolean(key) {
-    try {
-      return window.localStorage.getItem(key) === "true";
-    } catch (error) {
-      return false;
-    }
-  }
+  function applyTheme() {
+    HTML.applyTheme(root, state.isDark);
 
-  function writeStoredBoolean(key, value) {
-    try {
-      window.localStorage.setItem(key, String(value));
-    } catch (error) {
-      // 存储不可用时仍保持当前页面内的开关状态。
-    }
-  }
-
-  function applyWorkbenchTheme() {
-    HTML.applyTheme(workbenchRoot, currentState.isDark);
     if (currentRoot) {
-      HTML.applyTheme(currentRoot, currentState.isDark);
+      HTML.applyTheme(currentRoot, state.isDark);
     }
   }
 
   function setStatus(text, type) {
     statusText.textContent = text;
+    statusText.title = text;
     statusText.classList.toggle("is-error", type === "error");
     statusText.classList.toggle("is-ok", type === "ok");
   }

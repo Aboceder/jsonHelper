@@ -12,6 +12,12 @@
  *    不会污染真实页面全局。
  */
 (() => {
+  // 单次批量渲染的节点数上限。大 JSON 渲染到这里会留一个"继续渲染"按钮，
+  // 避免一次构造几十万 DOM 节点把页面卡死。
+  var RENDER_CHUNK = 4000;
+  // 渲染递归深度上限（V8 默认栈约 1 万帧，每层渲染占 2 帧左右）。
+  var MAX_DEPTH = 400;
+
   function createElement(tagName, options) {
     var element = document.createElement(tagName);
     options = options || {};
@@ -28,6 +34,9 @@
         });
       } else if (key === "ariaLabel") {
         element.setAttribute("aria-label", value);
+      } else if (/^aria[A-Z]/.test(key)) {
+        // ariaLive → aria-live（直接赋值会生成大小写错误的属性名）
+        element.setAttribute("aria-" + key.slice(4).toLowerCase(), value);
       } else if (key in element) {
         element[key] = value;
       } else {
@@ -55,13 +64,28 @@
     });
   }
 
+  var toastTimers = new WeakMap();
+
   function showToast(root, message) {
     var toast = root.querySelector(".jh-toast");
+    if (!toast) {
+      return;
+    }
+
     toast.textContent = message;
     toast.classList.add("is-visible");
-    window.setTimeout(() => {
-      toast.classList.remove("is-visible");
-    }, 1600);
+
+    // 连续触发时重置计时，否则前一次的定时器会提前关掉新提示。
+    var timer = toastTimers.get(root);
+    if (timer) {
+      window.clearTimeout(timer);
+    }
+    toastTimers.set(
+      root,
+      window.setTimeout(() => {
+        toast.classList.remove("is-visible");
+      }, 1600),
+    );
   }
 
   function formatBytes(bytes) {
@@ -124,8 +148,15 @@
    * @param {boolean} isRoot 是否为根节点
    * @param {Object} [opts] 选项:
    *   - enableInlineDecode {boolean} 为字符串行渲染"解析"按钮
+   *   - budget {Object} createBudget() 返回的节流对象
+   *   - depth {number} 当前递归深度
    */
   function renderValue(value, key, path, isRoot, opts) {
+    opts = opts || {};
+    if (opts.budget) {
+      opts.budget.remaining -= 1;
+    }
+
     if (value === null || typeof value !== "object") {
       return renderPrimitiveRow(value, key, path, isRoot, opts);
     }
@@ -133,21 +164,29 @@
     var isArray = Array.isArray(value);
     var keys = isArray ? value.map((_, index) => index) : Object.keys(value);
     var currentPath = path || "$";
+    var depth = opts.depth || 0;
+    var kindLabel = isArray ? "数组" : "对象";
     var node = createElement("div", {
       className: "jh-node",
       dataset: {
         path: currentPath,
         search: buildSearchText(key, currentPath, value),
+        kind: kindLabel,
       },
     });
+    node.setAttribute("role", "treeitem");
+    node.setAttribute("aria-level", String(depth + 1));
+
     var row = createElement("div", { className: "jh-row jh-row-branch" });
-    var toggle = createButton("", isArray ? "折叠数组" : "折叠对象");
+    var toggle = createButton("", "折叠" + kindLabel);
     toggle.className = "jh-toggle";
-    toggle.setAttribute("aria-label", isArray ? "折叠数组" : "折叠对象");
+    toggle.setAttribute("aria-label", "折叠" + kindLabel);
 
     if (keys.length === 0) {
       toggle.disabled = true;
       toggle.classList.add("is-empty");
+    } else {
+      node.setAttribute("aria-expanded", "true");
     }
 
     row.appendChild(toggle);
@@ -163,13 +202,9 @@
       }),
     );
 
-    var children = createElement("div", { className: "jh-children" });
-    keys.forEach((childKey) => {
-      var childValue = value[childKey];
-      var childPath = createChildPath(currentPath, childKey, isArray);
-      children.appendChild(
-        renderValue(childValue, String(childKey), childPath, false, opts),
-      );
+    var children = createElement("div", {
+      className: "jh-children",
+      role: "group",
     });
 
     var closeRow = createElement("div", { className: "jh-row jh-row-close" });
@@ -182,11 +217,118 @@
     );
 
     toggle.addEventListener("click", () => {
-      node.classList.toggle("is-collapsed");
+      setNodeCollapsed(node, !node.classList.contains("is-collapsed"));
     });
 
     node.append(row, children, closeRow);
+
+    if (keys.length > 0) {
+      renderBranchChildren(children, value, keys, currentPath, isArray, opts, 0);
+    }
+
     return node;
+  }
+
+  function createBudget(limit) {
+    return { remaining: limit || RENDER_CHUNK };
+  }
+
+  function setNodeCollapsed(node, collapsed) {
+    node.classList.toggle("is-collapsed", collapsed);
+
+    if (node.hasAttribute("aria-expanded")) {
+      node.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    }
+
+    var row = node.firstElementChild;
+    var toggle = row && row.querySelector(".jh-toggle");
+    if (toggle) {
+      var text = (collapsed ? "展开" : "折叠") + (node.dataset.kind || "");
+      toggle.title = text;
+      toggle.setAttribute("aria-label", text);
+    }
+  }
+
+  /**
+   * 分批渲染子节点。节点预算用完后停手并留一个"继续渲染"按钮，
+   * 避免大 JSON（几 MB / 几十万节点）一次性建 DOM 把标签页卡死。
+   */
+  function renderBranchChildren(
+    container,
+    value,
+    keys,
+    currentPath,
+    isArray,
+    opts,
+    from,
+  ) {
+    var childOpts = {
+      budget: opts.budget,
+      depth: (opts.depth || 0) + 1,
+      enableInlineDecode: opts.enableInlineDecode,
+    };
+
+    if (childOpts.depth > MAX_DEPTH) {
+      container.appendChild(
+        createElement("div", {
+          className: "jh-row jh-note",
+          text:
+            "嵌套超过 " +
+            MAX_DEPTH +
+            " 层，其余 " +
+            (keys.length - (from || 0)) +
+            " 项已省略",
+        }),
+      );
+      return;
+    }
+
+    var index = from || 0;
+    for (; index < keys.length; index += 1) {
+      if (childOpts.budget && childOpts.budget.remaining <= 0) {
+        break;
+      }
+
+      var childKey = keys[index];
+      container.appendChild(
+        renderValue(
+          value[childKey],
+          String(childKey),
+          createChildPath(currentPath, childKey, isArray),
+          false,
+          childOpts,
+        ),
+      );
+    }
+
+    if (index >= keys.length) {
+      return;
+    }
+
+    var remaining = keys.length - index;
+    var moreRow = createElement("div", { className: "jh-row jh-note" });
+    var moreButton = createButton(
+      "继续渲染 " + remaining + " 项",
+      "大 JSON 分批渲染，避免卡顿",
+    );
+    moreButton.className = "jh-button jh-inline-action jh-more";
+    moreButton.addEventListener("click", () => {
+      moreRow.remove();
+      if (childOpts.budget) {
+        childOpts.budget.remaining += RENDER_CHUNK;
+      }
+      renderBranchChildren(
+        container,
+        value,
+        keys,
+        currentPath,
+        isArray,
+        opts,
+        index,
+      );
+    });
+    moreRow.appendChild(moreButton);
+    container.appendChild(moreRow);
   }
 
   function renderPrimitiveRow(value, key, path, isRoot, opts) {
@@ -289,15 +431,35 @@
   function setCollapsed(root, shouldCollapse) {
     root.querySelectorAll(".jh-node").forEach((node) => {
       if (node.querySelector(".jh-toggle:not(.is-empty)")) {
-        node.classList.toggle("is-collapsed", shouldCollapse);
+        setNodeCollapsed(node, shouldCollapse);
       }
     });
   }
 
+  // 搜索会自动展开命中节点的祖先，这里记住它们，清空搜索时还原折叠状态。
+  var searchExpansion = new WeakMap();
+
+  function restoreSearchExpansion(root) {
+    var expanded = searchExpansion.get(root);
+    if (!expanded) {
+      return;
+    }
+
+    expanded.forEach((node) => {
+      setNodeCollapsed(node, true);
+    });
+    searchExpansion.delete(root);
+  }
+
+  /**
+   * 过滤树节点，返回命中数量。
+   * 三趟线性遍历：判定命中 → 命中节点及其祖先保留并展开 → 其余隐藏。
+   * 不再对每个命中节点重复 querySelectorAll 子孙。
+   */
   function filterTree(root, keyword) {
     var normalized = keyword.trim().toLowerCase();
-    var nodes = root.querySelectorAll("[data-search]");
 
+    restoreSearchExpansion(root);
     root.querySelectorAll(".jh-match").forEach((node) => {
       node.classList.remove("jh-match");
     });
@@ -306,42 +468,73 @@
     });
 
     if (!normalized) {
-      return;
+      return 0;
     }
 
-    var keep = new Set();
-    var markKeep = (node) => {
-      if (node) {
-        keep.add(node);
-      }
-    };
+    var nodes = root.querySelectorAll("[data-search]");
+    var keep = new Map();
+    var openSubtree = new Map();
+    var matchedNodes = [];
+    var expanded = [];
 
+    // 1) 命中判定；命中节点的整棵子树都要显示，所以顺带算一次向下传播。
     nodes.forEach((node) => {
       var matched =
         (node.dataset.search || "").toLowerCase().indexOf(normalized) !== -1;
+      var parent =
+        node.parentElement && node.parentElement.closest
+          ? node.parentElement.closest("[data-search]")
+          : null;
+      var parentOpen = parent ? openSubtree.get(parent) === true : false;
+      var open = matched || parentOpen;
+
+      openSubtree.set(node, open);
       node.classList.toggle("jh-match", matched);
-      if (!matched) {
-        return;
+
+      if (matched) {
+        matchedNodes.push(node);
+        keep.set(node, true);
+      }
+    });
+
+    // 2) 命中节点及其祖先链保留，并把折叠的分支展开；碰到已保留的祖先就停，
+    //    多个命中共享同一段祖先时不会重复遍历。
+    matchedNodes.forEach((node) => {
+      if (node.classList.contains("is-collapsed")) {
+        setNodeCollapsed(node, false);
+        expanded.push(node);
       }
 
-      markKeep(node);
-      node.querySelectorAll("[data-search]").forEach(markKeep);
-
-      var parent = node.parentElement;
-      while (parent && parent !== root) {
-        parent.classList.remove("is-collapsed");
-        if (parent.hasAttribute("data-search")) {
-          markKeep(parent);
+      var ancestor = node.parentElement;
+      while (ancestor) {
+        if (keep.get(ancestor)) {
+          break;
         }
-        parent = parent.parentElement;
+        if (ancestor.hasAttribute("data-search")) {
+          keep.set(ancestor, true);
+        }
+        if (ancestor.classList.contains("is-collapsed")) {
+          setNodeCollapsed(ancestor, false);
+          expanded.push(ancestor);
+        }
+        if (ancestor === root) {
+          break;
+        }
+        ancestor = ancestor.parentElement;
       }
     });
 
+    // 3) 其余节点隐藏
     nodes.forEach((node) => {
-      if (!keep.has(node)) {
-        node.classList.add("jh-hidden-by-search");
-      }
+      var visible = keep.get(node) === true || openSubtree.get(node) === true;
+      node.classList.toggle("jh-hidden-by-search", !visible);
     });
+
+    if (expanded.length > 0) {
+      searchExpansion.set(root, expanded);
+    }
+
+    return matchedNodes.length;
   }
 
   /** 分析一个字符串:是否内嵌 JSON、是否含可解码的转义。 */
@@ -389,15 +582,14 @@
 
   function decodeEscapedString(value) {
     // 只把输入当成 JSON 字符串字面量来解析,不执行任何代码。
-    // 约定:解析失败时主动抛出,由所有调用方(tryParseJson / tryDecodeEscapedString /
-    // analyzeStringValue)自行 try/catch 处理——保持与旧实现一致的控制流。
+    // 约定:解析失败时主动抛出,由调用方(tryDecodeEscapedString / analyzeStringValue /
+    // deepResolveEscapedStrings)自行 try/catch 处理。
     var wrapped =
       '"' +
-      value
+      String(value)
         .replace(/"/g, '\\"')
-        .replace(/\n/g, "\\n")
-        .replace(/\r/g, "\\r")
-        .replace(/\t/g, "\\t") +
+        // 真实控制字符在 JSON 字符串里非法，必须先转义（\\n、\\r、\\t 也走这里）。
+        .replace(/[\u0000-\u001f]/g, getJsonControlCharEscape) +
       '"';
     // pi-lens-ignore: unchecked-throwing-call-js
     return JSON.parse(wrapped);
@@ -443,7 +635,9 @@
     wrapper.appendChild(
       createElement("div", { className: "jh-decoded-label", text: title }),
     );
-    wrapper.appendChild(renderValue(value, "", "$", true));
+    wrapper.appendChild(
+      renderValue(value, "", "$", true, { budget: createBudget() }),
+    );
     return wrapper;
   }
 
@@ -452,18 +646,18 @@
    * ------------------------------------------------------------------ */
 
   function copyText(text) {
-    if (!text) {
-      return Promise.resolve(false);
-    }
+    var value = String(text == null ? "" : text);
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
       return navigator.clipboard
-        .writeText(text)
-        .catch(() => fallbackCopy(text))
-        .then(() => true);
+        .writeText(value)
+        .then(
+          () => true,
+          () => fallbackCopy(value),
+        );
     }
 
-    return fallbackCopy(text).then(() => true);
+    return fallbackCopy(value);
   }
 
   function fallbackCopy(text) {
@@ -473,9 +667,16 @@
     });
     document.body.appendChild(textarea);
     textarea.select();
-    document.execCommand("copy");
+
+    var copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (error) {
+      copied = false;
+    }
+
     textarea.remove();
-    return Promise.resolve();
+    return Promise.resolve(copied);
   }
 
   /* ------------------------------------------------------------------ *
@@ -624,7 +825,12 @@
       }
 
       if (/\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})/.test(value)) {
-        return decodeEscapedString(value);
+        try {
+          return decodeEscapedString(value);
+        } catch (error) {
+          // 解不开（如末尾孤立反斜杠）就保留原值，不要连累整体渲染。
+          return value;
+        }
       }
     }
 
@@ -749,64 +955,42 @@
     );
   }
 
+  // 设置只存 localStorage：workbench 标签页与页面内嵌 iframe 属同一扩展源，
+  // 共用一份，且同步读取不会闪烁。不再同时写 chrome.storage.local。
   var THEME_SETTING_KEY = "jsonHelperTheme";
+  var ESCAPE_SETTING_KEY = "jsonHelperResolveEscapes";
 
-  function isExtensionPage() {
-    return window.location && window.location.protocol === "chrome-extension:";
-  }
-
-  function hasExtensionStorage() {
-    return (
-      typeof chrome !== "undefined" && chrome.storage && chrome.storage.local
-    );
-  }
-
-  function readStoredTheme() {
-    if (!isExtensionPage()) {
-      return "dark";
-    }
+  function readStoredSettings() {
+    var settings = { theme: "dark", resolveEscapes: false };
 
     try {
-      return window.localStorage.getItem(THEME_SETTING_KEY) === "light"
-        ? "light"
-        : "dark";
+      settings.theme =
+        window.localStorage.getItem(THEME_SETTING_KEY) === "light"
+          ? "light"
+          : "dark";
+      settings.resolveEscapes =
+        window.localStorage.getItem(ESCAPE_SETTING_KEY) === "true";
     } catch (error) {
-      return "dark";
+      // 存储不可用时用默认值，不影响本次使用。
     }
+
+    return settings;
   }
 
-  function writeStoredTheme(theme) {
-    if (isExtensionPage()) {
-      try {
-        window.localStorage.setItem(THEME_SETTING_KEY, theme);
-      } catch (error) {
-        // 存储不可用时仍保持当前页面内的主题。
+  function writeStoredSettings(next) {
+    try {
+      if (next.theme) {
+        window.localStorage.setItem(THEME_SETTING_KEY, next.theme);
       }
-    }
-
-    if (hasExtensionStorage()) {
-      var payload = {};
-      payload[THEME_SETTING_KEY] = theme;
-      chrome.storage.local.set(payload);
-    }
-  }
-
-  function loadStoredTheme(callback) {
-    var fallback = readStoredTheme();
-    if (!hasExtensionStorage()) {
-      callback(fallback);
-      return;
-    }
-
-    chrome.storage.local.get(THEME_SETTING_KEY, (result) => {
-      if (chrome.runtime && chrome.runtime.lastError) {
-        callback(fallback);
-        return;
+      if (typeof next.resolveEscapes === "boolean") {
+        window.localStorage.setItem(
+          ESCAPE_SETTING_KEY,
+          String(next.resolveEscapes),
+        );
       }
-
-      var stored = result && result[THEME_SETTING_KEY];
-      callback(stored === "light" || stored === "dark" ? stored : fallback);
-    });
+    } catch (error) {
+      // 存储不可用时仍保持当前页面内的开关状态。
+    }
   }
 
   function applyTheme(root, isDark) {
@@ -834,6 +1018,8 @@
     buildSearchText: buildSearchText,
     setCollapsed: setCollapsed,
     filterTree: filterTree,
+    createBudget: createBudget,
+    setNodeCollapsed: setNodeCollapsed,
     analyzeStringValue: analyzeStringValue,
     decodeEscapedString: decodeEscapedString,
     toggleDecodedPanel: toggleDecodedPanel,
@@ -843,9 +1029,8 @@
     parseEscapedInput: parseEscapedInput,
     tryParseJson: tryParseJson,
     deepResolveEscapedStrings: deepResolveEscapedStrings,
-    readStoredTheme: readStoredTheme,
-    writeStoredTheme: writeStoredTheme,
-    loadStoredTheme: loadStoredTheme,
+    readStoredSettings: readStoredSettings,
+    writeStoredSettings: writeStoredSettings,
     applyTheme: applyTheme,
   };
 })();
