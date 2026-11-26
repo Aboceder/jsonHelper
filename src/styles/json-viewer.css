@@ -1,7 +1,7 @@
 .jh-root {
   --jh-bg: #282a36;
   --jh-panel: #21222c;
-  --jh-panel-strong: #343746;
+  --jh-panel-strong: #44475a;
   --jh-text: #f8f8f2;
   --jh-muted: #6272a4;
   --jh-line: #44475a;
@@ -16,10 +16,7 @@
   --jh-match: rgba(241, 250, 140, 0.16);
   --jh-shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
   min-height: 100vh;
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    var(--jh-bg);
-  background-size: 28px 28px;
+  background: var(--jh-bg);
   color: var(--jh-text);
   font-family:
     ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
@@ -286,9 +283,11 @@
   overflow-wrap: anywhere;
 }
 
-.jh-match {
+/* 命中的高亮只画在行上。挂在 .jh-node 包裹层会让整棵子树叠色，
+   嵌套命中越多底色越深，看起来像渐变。 */
+.jh-node.jh-match > .jh-row-branch,
+.jh-row-leaf.jh-match {
   background: var(--jh-match);
-  outline: 1px solid color-mix(in srgb, var(--jh-accent) 48%, transparent);
 }
 
 .jh-current-match {

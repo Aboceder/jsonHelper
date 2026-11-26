@@ -13,10 +13,7 @@ body {
 }
 
 body {
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    #282a36;
-  background-size: 28px 28px;
+  background: #282a36;
   color: #f8f8f2;
   font-family:
     ui-monospace, "SFMono-Regular", "Cascadia Code", "Menlo", monospace;
@@ -24,9 +21,7 @@ body {
 }
 
 body:has(.workbench-root.is-light) {
-  background:
-    linear-gradient(90deg, rgba(32, 33, 31, 0.04) 1px, transparent 1px),
-    #f6f3ec;
+  background: #f6f3ec;
   color: #20211f;
 }
 
@@ -40,7 +35,7 @@ input {
   /* 顶栏与渲染区共用一套 --jh-* 变量，保证配色一致。 */
   --jh-bg: #282a36;
   --jh-panel: #21222c;
-  --jh-panel-strong: #343746;
+  --jh-panel-strong: #44475a;
   --jh-text: #f8f8f2;
   --jh-muted: #6272a4;
   --jh-line: #44475a;

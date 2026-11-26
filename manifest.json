@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JSON Helper",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "格式化 JSON 响应，支持高亮、折叠、复制和转义字符解析。",
   "permissions": ["clipboardRead", "storage"],
   "action": {
