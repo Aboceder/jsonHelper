@@ -1,6 +1,7 @@
 (() => {
   var HTML = window.JSONHelper;
   var SEARCH_DELAY = 120;
+  var PENDING_JSON_KEY = "jsonHelperPending";
 
   var root = document.querySelector(".workbench-root");
   var input = document.getElementById("jsonInput");
@@ -33,6 +34,8 @@
     isEditing: true,
     isDark: true,
     shouldResolveEscapes: false,
+    matchIndex: -1,
+    searchedKeyword: "",
   };
 
   var settings = HTML.readStoredSettings();
@@ -126,6 +129,21 @@
     searchTimer = window.setTimeout(runSearch, SEARCH_DELAY);
   });
 
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") {
+      return;
+    }
+
+    event.preventDefault();
+    window.clearTimeout(searchTimer);
+
+    // 防抖还没跑完就按 Enter 时，先把当前关键词应用上再跳。
+    if (state.searchedKeyword !== searchInput.value.trim()) {
+      runSearch();
+    }
+    jumpToMatch(event.shiftKey ? -1 : 1);
+  });
+
   input.addEventListener("input", () => {
     window.clearTimeout(debounceTimer);
 
@@ -212,9 +230,30 @@
       var data = parseInputData(rawText);
       applyRenderStatus("", renderJsonDocument(rawText, data));
     } catch (error) {
-      showEditor();
-      setStatus(error.message || "不是合法 JSON", "error");
+      showParseError(error, rawText, !state.shouldResolveEscapes);
     }
+  }
+
+  // 解析失败时把光标（选中 1 个字符）放到 JSON.parse 报的位置上，
+  // 省得自己在几 MB 文本里找第 8123 个字符。
+  function showParseError(error, rawText, canLocate) {
+    var message = (error && error.message) || "不是合法 JSON";
+
+    showEditor();
+    setStatus(message, "error");
+
+    if (!canLocate || !input.setSelectionRange) {
+      return;
+    }
+
+    var matched = /position (\d+)/i.exec(message);
+    if (!matched) {
+      return;
+    }
+
+    var position = Math.min(Number(matched[1]), Math.max(0, rawText.length - 1));
+    input.setSelectionRange(position, Math.min(position + 1, rawText.length));
+    input.focus();
   }
 
   function prepareInputForRender(rawText) {
@@ -278,14 +317,14 @@
     }
 
     return new Promise((resolve) => {
-      chrome.storage.session.get("jsonHelperPending", (result) => {
+      chrome.storage.session.get(PENDING_JSON_KEY, (result) => {
         if (chrome.runtime && chrome.runtime.lastError) {
           resolve(null);
           return;
         }
 
-        var pending = result && result.jsonHelperPending;
-        chrome.storage.session.remove("jsonHelperPending", () => {
+        var pending = result && result[PENDING_JSON_KEY];
+        chrome.storage.session.remove(PENDING_JSON_KEY, () => {
           resolve(pending || null);
         });
       });
@@ -304,8 +343,7 @@
       applyRenderStatus(statusPrefix, renderJsonDocument(text, data));
       return true;
     } catch (error) {
-      showEditor();
-      setStatus(error.message || "不是合法 JSON", "error");
+      showParseError(error, text, !state.shouldResolveEscapes);
       return true;
     }
   }
@@ -336,6 +374,8 @@
     state.isRawMode = false;
     state.collapseLevel = null;
     state.isEditing = true;
+    state.matchIndex = -1;
+    state.searchedKeyword = "";
     input.hidden = false;
     syncControls();
   }
@@ -343,12 +383,19 @@
   function renderJsonDocument(rawJson, data) {
     var startedAt = Date.now();
 
+    // 同一份内容重渲染（切换解析转义等）时保留滚动位置。
+    var previousBody = mount.querySelector(".workbench-result-body");
+    var keepScroll =
+      previousBody && state.rawJson === rawJson ? previousBody.scrollTop : 0;
+
     mount.textContent = "";
     mount.hidden = false;
     input.hidden = true;
 
     state.rawJson = rawJson;
-    state.formattedJson = JSON.stringify(data, null, 2);
+    state.data = data;
+    // 序列化留给复制按钮，几 MB 的 JSON 不必在渲染时先 stringify 一遍。
+    state.formattedJson = null;
     state.isEditing = false;
 
     var result = HTML.createElement("main", {
@@ -377,6 +424,11 @@
       HTML.renderValue(data, "", "$", true, {
         enableInlineDecode: true,
         budget: budget,
+        onTreeGrow: function () {
+          if (searchInput.value.trim()) {
+            runSearch();
+          }
+        },
       }),
     );
 
@@ -384,6 +436,10 @@
     result.append(body, HTML.createToast());
     mount.appendChild(result);
     currentRoot = result;
+
+    if (keepScroll) {
+      body.scrollTop = keepScroll;
+    }
 
     if (state.collapseLevel !== null) {
       HTML.collapseToDepth(result, state.collapseLevel);
@@ -445,12 +501,64 @@
     syncControls();
   }
 
+  /** 在可见命中之间循环跳转，Enter / Shift+Enter 触发。 */
+  function jumpToMatch(step) {
+    if (!currentRoot) {
+      return;
+    }
+
+    var matches = currentRoot.querySelectorAll(
+      ".jh-match:not(.jh-hidden-by-search)",
+    );
+    if (matches.length === 0) {
+      return;
+    }
+
+    if (state.matchIndex < 0) {
+      // 首次跳转：向下从第一个开始，向上从最后一个开始。
+      state.matchIndex = step < 0 ? matches.length - 1 : 0;
+    } else {
+      state.matchIndex =
+        (state.matchIndex + step + matches.length) % matches.length;
+    }
+
+    var node = matches[state.matchIndex];
+    var row = node.classList.contains("jh-row")
+      ? node
+      : node.firstElementChild;
+    if (!row) {
+      return;
+    }
+
+    var previous = currentRoot.querySelector(".jh-current-match");
+    if (previous) {
+      previous.classList.remove("jh-current-match");
+    }
+    row.classList.add("jh-current-match");
+
+    if (row.scrollIntoView) {
+      row.scrollIntoView({ block: "nearest" });
+    }
+
+    setStatus(
+      "匹配 " + matches.length + " 处 · 第 " + (state.matchIndex + 1) + " 个",
+      "ok",
+    );
+  }
+
   function runSearch() {
     if (!currentRoot) {
       return;
     }
 
+    state.matchIndex = -1;
+    var previousMatch = currentRoot.querySelector(".jh-current-match");
+    if (previousMatch) {
+      previousMatch.classList.remove("jh-current-match");
+    }
+
     var keyword = searchInput.value;
+    state.searchedKeyword = keyword.trim();
     var matches = HTML.filterTree(currentRoot, keyword);
 
     if (!keyword.trim()) {

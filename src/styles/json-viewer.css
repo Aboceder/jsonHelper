@@ -291,6 +291,12 @@
   outline: 1px solid color-mix(in srgb, var(--jh-accent) 48%, transparent);
 }
 
+.jh-current-match {
+  outline: 1px solid color-mix(in srgb, var(--jh-accent) 70%, transparent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--jh-accent) 10%, transparent);
+}
+
 .jh-mark {
   border-radius: 2px;
   background: color-mix(in srgb, var(--jh-accent) 32%, transparent);
