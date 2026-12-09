@@ -493,8 +493,11 @@
     return date.toLocaleString() + "（时间戳）";
   }
 
+  // 显示用：必须把控制字符（\n \t \r \b \f \u0000…）也转义掉，
+  // 否则真实换行会把一个值撑成多行，树形缩进结构就乱了。
+  // 交给 JSON.stringify 处理：它一次性转义引号、反斜杠和所有控制字符。
   function formatDisplayString(value) {
-    return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+    return JSON.stringify(String(value));
   }
 
   function appendKey(row, key, isRoot, path) {
