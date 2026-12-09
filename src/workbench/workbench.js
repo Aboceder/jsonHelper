@@ -4,6 +4,7 @@
   var PENDING_JSON_KEY = "jsonHelperPending";
 
   var root = document.querySelector(".workbench-root");
+  var surface = document.getElementById("workbenchSurface");
   var input = document.getElementById("jsonInput");
   var mount = document.getElementById("viewerMount");
   var statusText = document.getElementById("statusText");
@@ -22,6 +23,7 @@
   var currentRoot = null;
   var debounceTimer = 0;
   var searchTimer = 0;
+  var MAX_DROP_BYTES = 32 * 1024 * 1024;
 
   var state = {
     rawJson: "",
@@ -146,6 +148,7 @@
 
   input.addEventListener("input", () => {
     window.clearTimeout(debounceTimer);
+    syncSurfaceState();
 
     if (!input.value.trim()) {
       debounceTimer = window.setTimeout(() => {
@@ -160,6 +163,67 @@
     }
     setStatus("编辑中 · ⌘/Ctrl + Enter 渲染");
   });
+
+  // 拖入 .json 文件直接读取渲染，省掉「打开→全选→复制→粘贴」。
+  ["dragenter", "dragover"].forEach((type) => {
+    surface.addEventListener(type, (event) => {
+      if (!hasDraggedFile(event)) {
+        return;
+      }
+
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      surface.classList.add("is-dragover");
+    });
+  });
+
+  surface.addEventListener("dragleave", (event) => {
+    if (event.target !== surface && surface.contains(event.relatedTarget)) {
+      return;
+    }
+
+    surface.classList.remove("is-dragover");
+  });
+
+  surface.addEventListener("drop", (event) => {
+    if (!hasDraggedFile(event)) {
+      return;
+    }
+
+    event.preventDefault();
+    surface.classList.remove("is-dragover");
+    loadDroppedFile(event.dataTransfer.files[0]);
+  });
+
+  function hasDraggedFile(event) {
+    var types = event.dataTransfer && event.dataTransfer.types;
+    return Boolean(types) && Array.prototype.indexOf.call(types, "Files") >= 0;
+  }
+
+  function loadDroppedFile(file) {
+    if (!file) {
+      return;
+    }
+
+    if (file.size > MAX_DROP_BYTES) {
+      setStatus(
+        "文件超过 " + HTML.formatBytes(MAX_DROP_BYTES) + "，放弃读取",
+        "error",
+      );
+      return;
+    }
+
+    file
+      .text()
+      .then((text) => {
+        input.value = text;
+        syncSurfaceState();
+        renderFromInput();
+      })
+      .catch(() => {
+        setStatus("读取文件失败", "error");
+      });
+  }
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -378,6 +442,17 @@
     state.searchedKeyword = "";
     input.hidden = false;
     syncControls();
+    syncSurfaceState();
+  }
+
+  // 输入框 / 空态 / 渲染结果三者的显隐统一在这里收口，避免各处零散改 class。
+  function syncSurfaceState() {
+    var hasText = Boolean(input.value.trim());
+    surface.classList.toggle("has-content", hasText);
+    surface.classList.toggle(
+      "is-viewing",
+      Boolean(currentRoot) && !state.isEditing,
+    );
   }
 
   function renderJsonDocument(rawJson, data) {
@@ -462,6 +537,7 @@
       " ms";
 
     syncControls();
+    syncSurfaceState();
     return state.summary;
   }
 
@@ -480,6 +556,7 @@
     input.hidden = false;
     mount.hidden = true;
     syncControls();
+    syncSurfaceState();
     input.focus();
   }
 

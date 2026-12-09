@@ -90,7 +90,7 @@
 }
 
 .jh-tree-view {
-  padding: 14px 0;
+  padding: 10px 0;
 }
 
 .jh-raw-view {
@@ -110,23 +110,30 @@
   align-items: baseline;
   gap: 4px;
   min-width: 0;
-  min-height: 24px;
-  padding: 2px 16px;
-  line-height: 1.42;
+  min-height: 26px;
+  padding: 3px 16px;
+  border-radius: 5px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 .jh-row:hover {
-  background: color-mix(in srgb, var(--jh-panel-strong) 74%, transparent);
+  background: color-mix(in srgb, var(--jh-panel-strong) 58%, transparent);
 }
 
 .jh-node {
   position: relative;
 }
 
+/* 层级引导线：细到几乎看不见，但连续缩进时能一眼数出深度 */
 .jh-children {
-  margin-left: 28px;
-  border-left: 1px solid var(--jh-line);
+  margin-left: 26px;
+  border-left: 1px solid
+    color-mix(in srgb, var(--jh-line) 55%, transparent);
+}
+
+.jh-children:hover {
+  border-left-color: color-mix(in srgb, var(--jh-line) 95%, transparent);
 }
 
 .jh-node.is-collapsed > .jh-children,
