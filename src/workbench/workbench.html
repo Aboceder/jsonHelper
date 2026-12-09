@@ -11,21 +11,27 @@
     <main class="workbench-root is-dark">
       <header class="workbench-header">
         <div class="workbench-brand">
-          <span class="jh-brand-mark" aria-hidden="true">{}</span>
+          <span class="jh-brand-mark" aria-hidden="true">{ }</span>
           <div class="workbench-brand-text">
             <strong class="workbench-name">JSON Helper</strong>
-            <span
-              id="statusText"
-              class="workbench-status"
-              role="status"
-              aria-live="polite"
-              >等待输入</span
-            >
+            <span class="workbench-tagline">格式化 · 折叠 · 检索</span>
           </div>
         </div>
 
         <div class="workbench-search">
-          <svg class="workbench-search-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+          <svg
+            class="workbench-search-icon"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m20 20-4.2-4.2" />
+          </svg>
           <input
             id="searchInput"
             type="search"
@@ -35,9 +41,10 @@
             spellcheck="false"
             disabled
           />
+          <kbd class="workbench-search-kbd" aria-hidden="true">⌘F</kbd>
         </div>
 
-        <nav class="workbench-actions" aria-label="JSON 操作">
+        <nav class="workbench-tools" aria-label="JSON 操作">
           <div class="workbench-group" role="group" aria-label="视图切换">
             <button
               id="treeButton"
@@ -74,6 +81,7 @@
             <option value="4">展开 4 层</option>
             <option value="all">展开全部</option>
           </select>
+
           <button
             id="escapeButton"
             class="jh-button"
@@ -83,16 +91,24 @@
           >
             解析转义
           </button>
+
           <button id="copyButton" class="jh-button" type="button" disabled>
             复制
           </button>
 
           <span class="workbench-divider" aria-hidden="true"></span>
 
-          <button id="themeButton" class="jh-button is-icon" type="button">
+          <button
+            id="themeButton"
+            class="jh-button is-icon"
+            type="button"
+            aria-label="切换主题"
+            title="切换主题"
+          >
             <svg class="jh-theme-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" /></svg>
             <svg class="jh-theme-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" /></svg>
           </button>
+
           <button
             id="clearButton"
             class="jh-button is-icon"
@@ -102,6 +118,7 @@
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7" /><path d="m6.5 7 .9 12.1A1.9 1.9 0 0 0 9.3 21h5.4a1.9 1.9 0 0 0 1.9-1.9L17.5 7" /></svg>
           </button>
+
           <button
             id="exitButton"
             class="jh-button is-icon"
@@ -113,6 +130,8 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
 
+          <span class="workbench-divider" aria-hidden="true"></span>
+
           <button id="modeButton" class="jh-button is-primary" type="button">
             渲染
           </button>
@@ -120,16 +139,48 @@
       </header>
 
       <section class="workbench-page" aria-label="JSON Helper">
-        <section class="workbench-surface" aria-label="JSON 输入和渲染">
+        <section
+          id="workbenchSurface"
+          class="workbench-surface"
+          aria-label="JSON 输入和渲染"
+        >
           <textarea
             id="jsonInput"
             wrap="soft"
             spellcheck="false"
-            placeholder="粘贴 JSON 后按 ⌘/Ctrl + Enter 渲染；也支持整段转义的 JSON 字符串"
+            aria-label="JSON 输入"
           ></textarea>
-          <div id="viewerMount" class="viewer-mount"></div>
+
+          <div class="workbench-empty" aria-hidden="true">
+            <span class="workbench-empty-mark">{ }</span>
+            <p class="workbench-empty-title">粘贴一段 JSON</p>
+            <p class="workbench-empty-hint">
+              也可以把 .json 文件拖进来，或从剪切板自动读取
+            </p>
+            <div class="workbench-empty-keys">
+              <span><kbd>⌘</kbd><kbd>↵</kbd> 渲染</span>
+              <span><kbd>⌘</kbd><kbd>F</kbd> 搜索</span>
+            </div>
+          </div>
+
+          <div id="viewerMount" class="viewer-mount" hidden></div>
         </section>
       </section>
+
+      <footer class="workbench-statusbar">
+        <span
+          id="statusText"
+          class="workbench-status"
+          role="status"
+          aria-live="polite"
+          >等待输入</span
+        >
+        <span class="workbench-statusbar-keys" aria-hidden="true">
+          <span><kbd>⌘</kbd><kbd>↵</kbd> 渲染</span>
+          <span><kbd>↵</kbd> 下一个命中</span>
+          <span><kbd>Esc</kbd> 清空</span>
+        </span>
+      </footer>
     </main>
     <script src="../shared/json-helper-core.js"></script>
     <script src="./workbench.js"></script>
