@@ -1,71 +1,100 @@
 # JSON Helper
 
-一个 Manifest V3 Chrome 插件，用来格式化 JSON。打开返回 JSON 的接口页时，会自动用 JSON Helper 页面渲染；也可以点击图标手动粘贴、格式化和解析转义字符。
+English | [简体中文](./README.zh-CN.md)
 
-## 当前功能
+A Manifest V3 Chrome extension for inspecting JSON. When a page responds with JSON, JSON Helper renders it automatically; you can also open the workbench from the toolbar to paste, format, and decode escaped text by hand.
 
-- 共享核心库 `src/shared/json-helper-core.js`:把渲染、DOM 创建、剪贴板、转义解析等逻辑收拢到单一命名空间 `window.JSONHelper`
-- 页面分三层：顶栏（品牌 / 搜索 / 工具）· 主区（输入或渲染）· 底部状态栏；窄屏按 1080 / 780 / 480 三档降级，工具条整组换行不切词
-- 空态有引导：粘贴提示、拖拽导入和快捷键提示，输入后自动隐藏
-- 支持把 `.json` 文件直接拖进主区读取渲染（上限 32MB）
-- 访问 GET 接口时保持原始地址栏路径不变，自动用 JSON Helper 页面渲染
-- 自动接管只针对「可见文本本身就是 JSON」的页面：解析必须成功、顶层是对象/数组且非空
-- 片段判定会遍历正文里的候选 `{` / `[`，前面有 `{name}` 之类的占位也能找到真正的 JSON
-- 混合内容页（正文 + 少量 JSON）不自动接管，可点插件图标手动提取（取其中最长的 JSON）
-- 接管后工具栏右上角有退出按钮，按 Esc 也可随时退出（焦点在渲染区里同样有效）
-- 点击插件图标打开 JSON Helper，重复点击复用同一个标签页，不会堆一排新 tab
-- JSON key、字符串、数字、布尔值、null 高亮
-- 对象和数组折叠 / 展开，可按层级折叠（全部折叠 / 展开 1–4 层 / 展开全部）
-- 点击 key 复制 JSONPath，点击 value 复制值
-- 超长字符串默认截断显示，可展开全文
-- 状态栏显示大小、节点数、层级和渲染耗时
-- 10 位 / 13 位数字识别为时间戳，悬停显示本地时间
-- `JSON.parse` 报错时自动把光标定位到出错的字符上
-- 搜索 key、value、path，命中处高亮、未匹配节点被过滤，清空搜索后恢复原来的折叠状态
-- 分批渲染还没展开的部分不参与搜索，状态栏会提示；点「继续渲染」后会重新过滤
-- 切换「解析转义」重渲染时保留滚动位置
-- 格式化 JSON 复制；Raw 模式复制原文
-- 树 / Raw 视图切换
-- 深色 / 浅色主题切换，并记住上次选择
-- 字符串字段的转义解析与嵌套 JSON 解析（工具栏「解析转义」开关控制输入侧）
-- 支持手动粘贴 JSON、JSON 字符串，以及包含转义字符的文本
+## Features
 
-## 快捷键
+### Automatic rendering
 
-| 快捷键 | 作用 |
+- GET endpoints keep their original address-bar URL while being rendered by the JSON Helper page.
+- Auto-takeover only applies when the visible page text is itself JSON: parsing must succeed and the top-level value must be a non-empty object or array.
+- Fragment detection scans candidate `{` / `[` occurrences in the body, so placeholders such as `{name}` before the real payload do not break detection.
+- Mixed-content pages (prose plus a small JSON fragment) are never taken over automatically; click the extension icon to extract the longest JSON fragment manually.
+- After takeover, an exit button appears at the top right of the toolbar; `Esc` also exits at any time, including while focus is inside the rendered area.
+- Clicking the toolbar icon opens JSON Helper; repeated clicks reuse the same tab instead of spawning new ones.
+
+### Viewer
+
+- Syntax highlighting for keys, strings, numbers, booleans, and `null`.
+- Collapse and expand objects and arrays, including level-based folding (collapse all, expand levels 1–4, expand all).
+- Click a key to copy its JSONPath, or a value to copy its value.
+- Overlong strings are truncated by default and can be expanded to their full text.
+- Status bar reports payload size, node count, depth, and render time.
+- 10-digit and 13-digit numbers are recognized as timestamps; hover to see the local date and time.
+- When `JSON.parse` fails, the cursor is moved to the offending character.
+- Search across keys, values, and paths: matches are highlighted, non-matching nodes are filtered out, and clearing the search restores the previous collapse state.
+- Nodes not yet rendered by batched rendering are excluded from search; the status bar notes this, and continuing the render re-applies the filter.
+- Toggling "decode escapes" re-renders in place while preserving the scroll position.
+- Copy formatted JSON; in Raw mode, copy the original text verbatim.
+- Switch between Tree and Raw views.
+- Dark and light themes, with the last choice remembered.
+- Escape decoding and nested-JSON parsing for string fields, controlled by the "decode escapes" toolbar toggle on the input side.
+- Accepts manually pasted JSON, JSON strings, and text containing escape sequences.
+
+### Input
+
+- Paste prompt, drag-and-drop import, and shortcut hints in the empty state, hidden once input arrives.
+- Drag a `.json` file into the main area to read and render it (32 MB limit).
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
 | --- | --- |
-| `⌘/Ctrl + Enter` | 渲染输入框里的 JSON |
-| `⌘/Ctrl + F` | 聚焦搜索框 |
-| `Enter` / `Shift + Enter` | 在搜索框里跳到下一个 / 上一个命中 |
-| `Esc` | 清空搜索；再按一次退出接管视图（嵌入模式） |
+| `⌘/Ctrl + Enter` | Render the JSON in the input area |
+| `⌘/Ctrl + F` | Focus the search box |
+| `Enter` / `Shift + Enter` | Jump to the next / previous search match |
+| `Esc` | Clear the search; press again to exit the takeover view (embedded mode) |
 
-## 安装调试
+## Installation
 
-1. 打开 Chrome 的 `chrome://extensions/`
-2. 开启右上角「开发者模式」
-3. 点击「加载已解压的扩展程序」
-4. 选择当前项目目录
-5. 打开一个返回 JSON 的接口页面，确认自动渲染
-6. 也可以直接点击插件图标，粘贴 JSON 后渲染
+1. Open `chrome://extensions/` in Chrome.
+2. Enable **Developer mode** in the top-right corner.
+3. Click **Load unpacked**.
+4. Select this project directory.
+5. Open an endpoint that returns JSON and confirm it renders automatically.
+6. Alternatively, click the extension icon, paste JSON, and render it manually.
 
-## 设计约束
+## Project structure
 
-- 不使用 `eval`，所有 JSON 解析都走 `JSON.parse`
-- 渲染 JSON 值时使用 `textContent`，避免把响应内容当 HTML 执行
-- 提取只看可见文本，`<script>` 里的 JS 源码不参与判定，避免把 Next.js 之类的页面误判成 JSON
-- 片段需占可见文本 90% 以上才算整页 JSON，降低误伤普通网页的概率
-- 自动接管先用 `textContent` 长度做便宜判断：内容没变化就不再调用 `innerText`，正文超过 8MB 直接放弃自动接管
-- 大 JSON 分批渲染（默认每批 4000 个节点），渲染到上限会给出「继续渲染」按钮；嵌套超过 400 层会截断并标注
-- 单个字符串超过 400 字符先截断显示；超过 10 万字符不再做内联转义分析，只用工具栏的「解析转义」
-- 接管时不锁定页面滚动，并提供按钮 / Esc 退出接管
-- 设置（主题、转义开关）只存 `localStorage`，扩展页与内嵌 iframe 同一份，读取同步、不闪
-- 搜索文本存 `WeakMap`，不写进 `data-*` 属性，避免在 DOM 里重复存一份数据
-- 格式化后的 JSON 只在点「复制」时才 `stringify`，渲染路径只解析一次
-- 不引入第三方依赖，保持静态插件结构
+```
+manifest.json                  Extension manifest (MV3)
+icons/                         Toolbar and store icons (16/32/48/128 px)
+src/
+  background/open-workbench.js Service worker: opens or focuses the workbench tab
+  content/extract-json.js      Content script: detects JSON pages and takes them over
+  shared/json-helper-core.js   Shared core library under window.JSONHelper
+  workbench/workbench.html     Workbench page (three sections: toolbar / main / status bar)
+  workbench/workbench.js       Workbench logic (render, search, copy, theme)
+  workbench/workbench.css      Workbench styles
+  styles/json-viewer.css       Shared viewer styles
+```
 
-## 后续可做
+The workbench layout is split into a toolbar (brand, search, tools), a main area (input or rendered tree), and a status bar. It degrades across three breakpoints (1080 / 780 / 480 px); tool groups wrap as a whole without breaking labels.
 
-- JSONPath 查询 / 按 path 定位
-- 大 JSON 虚拟滚动（现在是分批渲染）
-- 配置页：站点白名单、默认主题、自动渲染阈值
-- 更完整的错误定位和行列号提示
+## Design and security constraints
+
+- No `eval`: all JSON parsing goes through `JSON.parse`.
+- Rendered values are written with `textContent` so response content is never executed as HTML.
+- Extraction inspects visible text only; JavaScript source inside `<script>` tags is ignored, preventing pages such as Next.js apps from being misclassified as JSON.
+- A fragment must account for at least 90% of visible text to count as a whole-page JSON document, reducing false positives on ordinary pages.
+- Auto-takeover performs a cheap `textContent` length check first: if the content has not changed, `innerText` is not read again; bodies over 8 MB are skipped entirely.
+- Large payloads render in batches (4000 nodes per batch by default). Reaching the limit shows a **Continue rendering** button; nesting beyond 400 levels is truncated and marked.
+- Single strings over 400 characters are truncated for display; above 100,000 characters, inline escape analysis is skipped and only the toolbar's **Decode escapes** action applies.
+- Takeover does not lock page scrolling and always offers an exit button and `Esc`.
+- Settings (theme, escape toggle) live in `localStorage` only, shared between the extension page and the embedded iframe, so they are read synchronously without flashing.
+- Search text is stored in a `WeakMap` rather than `data-*` attributes, avoiding a duplicate copy in the DOM.
+- Formatted JSON is only stringified when **Copy** is pressed; the render path parses once.
+- No third-party dependencies; the extension stays static.
+
+## Roadmap
+
+- JSONPath queries and locate-by-path.
+- Virtual scrolling for large payloads (currently batched rendering).
+- Options page: site allowlist, default theme, auto-render thresholds.
+- Richer error reporting with line and column numbers.
+
+## License
+
+[MIT](./LICENSE)
